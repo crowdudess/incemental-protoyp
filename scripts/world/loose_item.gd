@@ -45,8 +45,8 @@ func _physics_process(delta: float) -> void:
 func interact_prompt(_player) -> String:
 	var d: Dictionary = ItemDB.ITEMS[item_id]
 	if not Game.can_carry(item_id):
-		return "[color=#c06040]Too heavy: %s (%.1f kg)[/color]" % [d["name"], d["weight"]]
-	return "[E] Pick up [color=%s]%s[/color]  %.1f kg" % [ItemDB.rarity_color(item_id).to_html(false), d["name"], d["weight"]]
+		return "[color=#c06040]Too heavy: %s (%.1f kg)[/color]" % [Game.item_name(item_id), d["weight"]]
+	return "[E] Pick up [color=%s]%s[/color]  %.1f kg" % [ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), d["weight"]]
 
 func interact_hold_time(_player) -> float:
 	return 0.0

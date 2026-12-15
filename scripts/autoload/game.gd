@@ -24,6 +24,7 @@ var _earn_window := 0.0
 var _earn_timer := 0.0
 var loot_boost := 1.0         # set by random events
 var power_on := true          # false during a power outage event
+var value_buff := 0.0         # seconds of x2 value left (Metabolic Accelerant findings)
 var paused_world := false     # true while terminal/inspect/ending UIs are open
 var rng := RandomNumberGenerator.new()
 
@@ -51,6 +52,9 @@ func fresh_state(prestige: Dictionary) -> Dictionary:
 		"restricted_searches": 0,
 		"cure_found": false,
 		"gate_open": false,
+		"identified": [],
+		"tests": 0,
+		"subjects_lost": 0,
 		"play_time": 0.0,
 		"events": 0,
 		"prestige": p,
@@ -60,6 +64,8 @@ func _process(delta: float) -> void:
 	if paused_world:
 		return
 	state["play_time"] += delta
+	if value_buff > 0.0:
+		value_buff = maxf(0.0, value_buff - delta)
 	_earn_timer += delta
 	if _earn_timer >= 1.0:
 		earn_rate = lerpf(earn_rate, _earn_window / _earn_timer, 0.35)
@@ -127,7 +133,50 @@ func take_inventory() -> Array:
 	return items
 
 func item_value(id: String) -> float:
-	return float(ItemDB.ITEMS[id]["value"]) * stats["value_mult"]
+	return float(ItemDB.ITEMS[id]["value"]) * stats["value_mult"] * (2.0 if value_buff > 0.0 else 1.0)
+
+## Serums are anonymous until tested on the subject. Glowing ones never are.
+func is_known(id: String) -> bool:
+	var d: Dictionary = ItemDB.ITEMS[id]
+	if not d.get("serum", false):
+		return true
+	if id == "cure" and state["cure_found"]:
+		return true
+	if d.get("always_unknown", false):
+		return false
+	return state["identified"].has(id)
+
+func item_name(id: String) -> String:
+	var d: Dictionary = ItemDB.ITEMS[id]
+	return d["name"] if is_known(id) else d["unknown"]
+
+func item_desc(id: String) -> String:
+	var d: Dictionary = ItemDB.ITEMS[id]
+	if is_known(id):
+		var fx := ""
+		if SerumDB.EFFECTS.has(id) and d.get("serum", false):
+			fx = "\n[Tested] " + SerumDB.EFFECTS[id]["text"]
+		return d["desc"] + fx
+	return d["desc"] + "\nUntested. Inject it into the test subject in the observation cell to find out what it does."
+
+## Items the grinder/storage accept. Untested serums and anything glowing stay in your bag.
+func grindable(id: String) -> bool:
+	if id == "cure":
+		return false
+	var d: Dictionary = ItemDB.ITEMS[id]
+	if d.get("serum", false) and not is_known(id):
+		return false
+	return true
+
+func identify(id: String) -> void:
+	if not state["identified"].has(id):
+		state["identified"].append(id)
+
+func confirm_cure() -> void:
+	if state["cure_found"]:
+		return
+	state["cure_found"] = true
+	cure_found.emit()
 
 # ---------------- loot ----------------
 ## tier 0 = open landfill, 1 = restricted cell. by_player: only the player can find the cure.
@@ -177,9 +226,6 @@ func cure_signal() -> float:
 func register_find(id: String) -> void:
 	state["found"][id] = int(state["found"].get(id, 0)) + 1
 	item_discovered.emit(id)
-	if id == "cure":
-		state["cure_found"] = true
-		cure_found.emit()
 
 func reveal_next_note() -> int:
 	for i in LoreDB.NOTES.size():

@@ -47,13 +47,32 @@ func _refresh_extra() -> void:
 		add_child(c)
 		_extra.append(c)
 
-func _process(_d: float) -> void:
+var _intake_acc := 0.0
+
+func _process(delta: float) -> void:
+	_intake(delta)
 	var n: int = Game.state["storage"].size()
 	var cap: int = Game.stats["storage_cap"]
 	_label.text = "STORAGE %d/%d" % [n, cap]
 	var f := clampf(float(n) / cap, 0.0, 1.0)
 	_fill.scale.y = lerpf(_fill.scale.y, maxf(0.01, f), 0.1)
 	_fill.visible = n > 0
+
+## Waste Intake Chute: contract trucks dump straight into storage (only while playing).
+func _intake(delta: float) -> void:
+	var rate: float = Game.stats["intake_rate"]
+	if rate <= 0.0 or Game.paused_world or not Game.power_on:
+		return
+	_intake_acc += rate * delta
+	while _intake_acc >= 1.0:
+		_intake_acc -= 1.0
+		var id := Game.roll_loot(0, 1.0, false)
+		Game.register_find(id)
+		if Game.grindable(id) and ItemDB.rarity_index(id) < 2:
+			if space_left() > 0:
+				Game.state["storage"].append(id)
+		else:
+			LooseItem.spawn(get_tree().current_scene, id, global_position + Vector3(randf_range(-1.2, 1.2), 2.2, 2.0), Vector3(0, 1, 1.5))
 
 func space_left() -> int:
 	return maxi(0, int(Game.stats["storage_cap"]) - Game.state["storage"].size())
@@ -72,7 +91,7 @@ func take(n: int) -> Array:
 	return out
 
 func interact_prompt(_player) -> String:
-	var inv: int = Game.state["inventory"].size()
+	var inv: int = Game.state["inventory"].filter(func(i): return Game.grindable(i)).size()
 	if inv > 0:
 		if space_left() == 0:
 			return "[color=#c06040]Storage full[/color]"
@@ -82,16 +101,18 @@ func interact_prompt(_player) -> String:
 	return "Storage bin (empty)"
 
 func interact_hold_time(_player) -> float:
-	if Game.state["inventory"].size() > 0:
+	if Game.state["inventory"].filter(func(i): return Game.grindable(i)).size() > 0:
 		return 0.0
 	if Game.state["storage"].size() > 0:
 		return 0.8
 	return -1.0
 
 func interact(player) -> void:
-	var inv: Array = Game.state["inventory"].filter(func(i): return i != "cure")
-	var kept: Array = Game.state["inventory"].filter(func(i): return i == "cure")
-	if inv.size() > 0:
+	var inv: Array = Game.state["inventory"].filter(func(i): return Game.grindable(i))
+	var kept: Array = Game.state["inventory"].filter(func(i): return not Game.grindable(i))
+	if inv.size() > 0 or Game.state["inventory"].size() > 0:
+		if inv.is_empty():
+			return
 		var n := deposit(inv)
 		Game.state["inventory"] = inv.slice(n) + kept
 		Game.inventory_changed.emit()

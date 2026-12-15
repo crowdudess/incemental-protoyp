@@ -11,6 +11,7 @@ const RESTRICT_Z := -48.0
 var grinder: Grinder
 var storage: StorageBin
 var generator: GeneratorShed
+var subject: TestSubject
 var gate: NorthGate
 var conveyor: Conveyor
 var player: Player
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_build_restricted_area()
 	_build_lighting()
 	_build_props()
+	_build_junk_field()
 	_build_rain()
 	_build_navigation()
 	# player & UI
@@ -341,6 +343,11 @@ func _build_starting_area() -> void:
 	_flicker_lights.append(porch)
 	add_child(tr)
 	add_obstacle(tr.position, 3.8)
+	# observation cell with the test subject (open side faces the spawn)
+	subject = TestSubject.new()
+	subject.position = Vector3(-14, 0, 21)
+	add_child(subject)
+	add_obstacle(subject.position, 2.8)
 	var term := UpgradeTerminal.new()
 	term.position = Vector3(-4.5, 0, 9)
 	term.rotation.y = 0.5
@@ -599,6 +606,52 @@ func _build_props() -> void:
 			continue
 		var id := Game.roll_loot(0, 1.5, false)
 		LooseItem.spawn(self, id, pos)
+
+## Carpet the landfill floor with thousands of individual junk objects (MultiMesh),
+## patchy via noise, kept clear around the processing area, paths and buildings.
+func _build_junk_field() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 31337
+	var n := FastNoiseLite.new()
+	n.seed = 5
+	n.frequency = 0.04
+	var entries: Array = []
+	for i in 30000:
+		var p := Vector3(r.randf_range(-67, 67), 0, r.randf_range(-97, 57))
+		if absf(p.z - RESTRICT_Z) < 2.5:
+			continue
+		var density := n.get_noise_2d(p.x, p.z) * 0.5 + 0.5
+		if p.z < RESTRICT_Z:
+			density += 0.2
+		if r.randf() > density * density * 1.8 + 0.05:
+			continue
+		if p.length() < 14.0:
+			continue
+		if absf(p.x) < 3.0 and p.z > RESTRICT_Z - 8.0 and p.z < 22.0:
+			continue  # main road from spawn to the north gate
+		if p.x > 10.0 and absf(p.z - 4.0) < 3.5:
+			continue  # truck road from the east gate
+		if _too_close(p, 0.5):
+			continue
+		var kind := JunkKit.pick_kind(r)
+		var basis := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.25, 0.25))
+		if kind in ["cylinder", "drum", "jug"] and r.randf() < 0.7:
+			basis = basis * Basis(Vector3.FORWARD, PI / 2)
+		var y := -0.05
+		# occasional stacking: a second layer on dense patches
+		if density > 0.65 and r.randf() < 0.35:
+			y = r.randf_range(0.15, 0.4)
+			basis = basis * Basis(Vector3.FORWARD, r.randf_range(-0.5, 0.5))
+		var shade := r.randf_range(0.5, 0.95)
+		entries.append([kind, Transform3D(basis.scaled(Vector3.ONE * r.randf_range(0.8, 1.15)), p + Vector3(0, y, 0)), Color(shade, shade, shade)])
+	var field := Node3D.new()
+	field.name = "JunkField"
+	add_child(field)
+	var built := JunkKit.build(entries, true)
+	for kind in built:
+		var mmi: MultiMeshInstance3D = built[kind]["node"]
+		mmi.visibility_range_end = 110.0
+		field.add_child(mmi)
 
 func _build_rain() -> void:
 	_rain = GPUParticles3D.new()

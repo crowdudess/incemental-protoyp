@@ -160,11 +160,11 @@ func _deposit() -> void:
 	# notable finds are set aside on the ground for the boss to inspect
 	var keep: Array = []
 	for id in carried:
-		if ItemDB.rarity_index(id) >= 2 or ItemDB.ITEMS[id].get("lore", false):
+		if ItemDB.rarity_index(id) >= 2 or ItemDB.ITEMS[id].get("lore", false) or not Game.grindable(id):
 			var p: Vector3 = world.storage.global_position + Vector3(randf_range(-1.5, 1.5), 1.0, 2.2)
 			LooseItem.spawn(get_tree().current_scene, id, p, Vector3(0, 1, 0.5))
 			if ItemDB.rarity_index(id) >= 3 or ItemDB.ITEMS[id].get("lore", false):
-				Game.say("A collector set aside: %s (by storage)" % ItemDB.ITEMS[id]["name"], ItemDB.rarity_color(id))
+				Game.say("A collector set aside: %s (by storage)" % Game.item_name(id), ItemDB.rarity_color(id))
 		else:
 			keep.append(id)
 	var n: int = world.storage.deposit(keep)

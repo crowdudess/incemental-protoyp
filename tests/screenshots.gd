@@ -31,6 +31,8 @@ func _ready() -> void:
 			break
 	var off := Vector3(pile.radius + 2.5, 0.2, 0)
 	await _shot(out + "/03_pile.png", pile.global_position + off, PI / 2, -0.25)
+	await _shot(out + "/03b_landfill.png", Vector3(-20, 0.2, 30), -2.3, -0.08)
+	await _shot(out + "/03c_test_subject.png", Vector3(-9.5, 0.2, 21.5), PI / 2, -0.15)
 	# inspect a rare find
 	p.global_position = Vector3(0, 0.2, 15)
 	p.inspect("specimen", -1)

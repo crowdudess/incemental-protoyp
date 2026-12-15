@@ -23,46 +23,53 @@ func _ready() -> void:
 	contents = max_contents
 	_build()
 
+var _heap := {}          # kind -> {node, entries(sorted by height), heights}
+var _heap_h := 1.0
+var _shown_f := -1.0
+
 func _build() -> void:
 	var seed := int(global_position.x * 13.0 + global_position.z * 7.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	_mound = MF.lumpy(radius, radius * 0.55, seed, MF.junk(), 0.4)
+	# dark low core so no ground shows through the gaps
+	_mound = MF.lumpy(radius * 0.92, radius * 0.55, seed, MF.mat(Color("15130e"), 0.95), 0.15)
 	add_child(_mound)
-	_debris = Node3D.new()
-	_mound.add_child(_debris)
-	# scatter bags, sharps bins, boxes, barrels over the mound surface
-	var count := int(radius * 12.0)
+	# the heap itself: hundreds of individual objects stacked into a dome
+	_heap_h = radius * 0.7
+	var entries: Array = []
+	var count := int(radius * radius * 24.0)
 	for i in count:
+		var kind := JunkKit.pick_kind(rng)
+		var sz: Vector2 = JunkKit.SIZE[kind]
+		var d := sqrt(rng.randf()) * radius
 		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * radius * 0.95
-		var h := radius * 0.55 * sqrt(maxf(0.0, 1.0 - pow(r / radius, 2.0))) * 0.95
-		var pos := Vector3(cos(a) * r, h, sin(a) * r)
-		var kind := rng.randi() % 7
-		var n: Node3D
-		match kind:
-			0, 1:
-				n = MF.lumpy(rng.randf_range(0.25, 0.45), rng.randf_range(0.2, 0.35), rng.randi(), MF.bag(), 0.35)
-			2:
-				n = MF.lumpy(rng.randf_range(0.2, 0.35), 0.25, rng.randi(), MF.red_bag(), 0.35)
-			3:
-				n = MF.box(Vector3(0.35, 0.45, 0.35), MF.mat(Color("a8861c"), 0.7))
-			4:
-				n = MF.box(Vector3(rng.randf_range(0.3, 0.7), rng.randf_range(0.2, 0.4), rng.randf_range(0.3, 0.6)), MF.mat(Color("8a8070"), 0.9))
-			5:
-				n = MF.cyl(0.28, 0.28, 0.85, MF.rust(), Vector3.ZERO, 10)
-			_:
-				n = MF.box(Vector3(0.6, 0.06, 0.4), MF.mat(Color("c8c8c0"), 0.4, 0.3))
-		n.position = pos
-		n.rotation = Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))
-		_debris.add_child(n)
+		var surface := _heap_h * sqrt(maxf(0.0, 1.0 - pow(d / radius, 2.0)))
+		var y := maxf(0.0, surface - pow(rng.randf(), 2.0) * 0.6 - sz.y * 0.35)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU)
+		basis = basis * Basis(Vector3.RIGHT, rng.randf_range(-0.7, 0.7)) * Basis(Vector3.FORWARD, rng.randf_range(-0.7, 0.7))
+		if kind in ["cylinder", "drum", "jug"] and rng.randf() < 0.6:
+			basis = basis * Basis(Vector3.FORWARD, PI / 2)  # tipped over
+		basis = basis.scaled(Vector3.ONE * rng.randf_range(0.8, 1.2))
+		var shade := rng.randf_range(0.6, 1.0)
+		if tier == 1:
+			shade *= 0.8
+		entries.append([kind, Transform3D(basis, Vector3(cos(a) * d, y, sin(a) * d)), Color(shade, shade, shade * (1.1 if tier == 1 else 1.0))])
+	entries.sort_custom(func(x, z): return x[1].origin.y < z[1].origin.y)
+	_heap = JunkKit.build(entries)
+	for kind in _heap:
+		var h: Dictionary = _heap[kind]
+		add_child(h["node"])
+		var heights := PackedFloat32Array()
+		for e in h["entries"]:
+			heights.append(e[1].origin.y)
+		h["heights"] = heights
 	if tier == 1:
 		# restricted waste glows faintly sickly green
 		var l := OmniLight3D.new()
 		l.light_color = Color("5aff6a")
 		l.light_energy = 0.6
 		l.omni_range = radius * 2.0
-		l.position.y = radius * 0.6
+		l.position.y = radius * 0.8
 		add_child(l)
 	_body = StaticBody3D.new()
 	_body.collision_layer = 1
@@ -76,14 +83,25 @@ func _build() -> void:
 	add_child(_body)
 	_base_scale = _mound.scale
 
+## Searching takes objects off the top; refilling piles them back on.
+func _update_heap() -> void:
+	var f := clampf(contents / max_contents, 0.0, 1.0)
+	if absf(f - _shown_f) < 0.01:
+		return
+	_shown_f = f
+	var limit := lerpf(_heap_h * 0.3, _heap_h + 1.0, f)
+	for kind in _heap:
+		var h: Dictionary = _heap[kind]
+		var heights: PackedFloat32Array = h["heights"]
+		var n := heights.bsearch(limit)
+		(h["node"] as MultiMeshInstance3D).multimesh.visible_instance_count = n
+
 func _process(delta: float) -> void:
 	if Game.paused_world:
 		return
 	if contents < max_contents and not temporary:
 		contents = minf(max_contents, contents + delta * 0.06 * Game.stats["regen"] * (0.5 if tier == 1 else 1.0))
-	var f := clampf(contents / max_contents, 0.0, 1.0)
-	var s := lerpf(0.45, 1.0, f)
-	_mound.scale = _mound.scale.lerp(Vector3(1.0, s, 1.0), delta * 3.0)
+	_update_heap()
 
 func accessible() -> bool:
 	return tier == 0 or Game.stats["restricted"]
@@ -124,7 +142,7 @@ func interact(player) -> void:
 		var ri := ItemDB.rarity_index(id)
 		if ri >= 2:
 			Sfx.play("discover%d" % clampi(ri - 1, 1, 3), -6.0, 0.0)
-			Game.say("Found: %s" % ItemDB.ITEMS[id]["name"], ItemDB.rarity_color(id))
+			Game.say("Found: %s" % Game.item_name(id), ItemDB.rarity_color(id))
 		if id == "cure":
 			li.freeze = false
 	Sfx.play_at("rustle", origin, -2.0)

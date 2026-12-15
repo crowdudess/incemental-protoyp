@@ -354,7 +354,7 @@ func unjam() -> void:
 
 # ---- hopper interaction (the grinder root is the hopper target) ----
 func interact_prompt(_player) -> String:
-	var inv: int = Game.state["inventory"].filter(func(i): return i != "cure").size()
+	var inv: int = Game.state["inventory"].filter(func(i): return Game.grindable(i)).size()
 	var cap: int = Game.stats["input_cap"]
 	var status := "[color=#807060](hopper %d/%d)[/color]" % [queue.size(), cap]
 	if inv == 0:
@@ -364,13 +364,13 @@ func interact_prompt(_player) -> String:
 	return "[E] Dump %d item(s) into the grinder %s" % [inv, status]
 
 func interact_hold_time(_player) -> float:
-	return 0.0 if Game.state["inventory"].filter(func(i): return i != "cure").size() > 0 else -1.0
+	return 0.0 if Game.state["inventory"].filter(func(i): return Game.grindable(i)).size() > 0 else -1.0
 
 func interact(player) -> void:
-	var items: Array = Game.state["inventory"].filter(func(i): return i != "cure")
-	var kept: Array = Game.state["inventory"].filter(func(i): return i == "cure")
+	var items: Array = Game.state["inventory"].filter(func(i): return Game.grindable(i))
+	var kept: Array = Game.state["inventory"].filter(func(i): return not Game.grindable(i))
 	if not kept.is_empty():
-		Game.say("You keep the cure well away from the blades.", Color("40ffb0"))
+		Game.say("You keep %d untested syringe(s) out of the grinder. Test them on the subject first." % kept.size(), Color("40ffb0"))
 	if items.is_empty():
 		return
 	# feed the most valuable first so a full hopper keeps junk, not treasure, in your bag

@@ -84,7 +84,8 @@ func _ready() -> void:
 	_build_pause()
 	_build_title()
 	Game.notify.connect(_on_notify)
-	Game.cure_found.connect(func(): _pending_ending = true)
+	# the ending plays a few seconds after the subject is cured, so you see it happen
+	Game.cure_found.connect(func(): get_tree().create_timer(7.0).timeout.connect(_play_ending))
 
 func _box(bg: Color, edge: Color, w := 2) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -235,6 +236,8 @@ func _process(delta: float) -> void:
 		warn = "GRINDER JAMMED"
 	if Game.loot_boost > 1.0:
 		warn = "DISCOVERY SURGE" if warn == "" else warn
+	if Game.value_buff > 0.0 and warn == "":
+		warn = "LAB FINDINGS: x2 VALUE  %ds" % int(Game.value_buff)
 	_power_warn.text = warn
 	_power_warn.visible = warn != "" and fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.7
 	_crosshair.visible = not is_modal() and not _inspect_panel.visible
@@ -351,7 +354,7 @@ func _refresh_inventory() -> void:
 	_inv_list.clear()
 	for id in _inv_ids:
 		var d: Dictionary = ItemDB.ITEMS[id]
-		var idx := _inv_list.add_item("%2dx %s" % [counts[id], d["name"]])
+		var idx := _inv_list.add_item("%2dx %s" % [counts[id], Game.item_name(id)])
 		_inv_list.set_item_custom_fg_color(idx, ItemDB.rarity_color(id))
 	var total := 0.0
 	for id in Game.state["inventory"]:
@@ -368,8 +371,8 @@ func _item_bbcode(id: String) -> String:
 	var d: Dictionary = ItemDB.ITEMS[id]
 	var col := ItemDB.rarity_color(id).to_html(false)
 	return "[color=#%s][b]%s[/b][/color]\n[color=#807a64]%s  |  %s[/color]\n\nWeight: %.1f kg\nBase value: %s\nGrinder value now: [color=#9ad070]%s[/color]\n\n%s" % [
-		col, d["name"], ItemDB.RARITY_LABELS[d["rarity"]], d["cat"], d["weight"],
-		Game.money_str(d["value"]), Game.money_str(Game.item_value(id)), d["desc"]]
+		col, Game.item_name(id), ItemDB.RARITY_LABELS[d["rarity"]], d["cat"], d["weight"],
+		Game.money_str(d["value"]), Game.money_str(Game.item_value(id)), Game.item_desc(id)]
 
 func _inv_drop(all: bool) -> void:
 	var sel := _inv_list.get_selected_items()
@@ -525,9 +528,16 @@ func _refresh_records() -> void:
 			if d["rarity"] != rar:
 				continue
 			if s["found"].has(id):
-				txt += "[color=#%s]%-28s[/color] x%d   %s\n" % [ItemDB.rarity_color(id).to_html(false), d["name"], int(s["found"][id]), Game.money_str(d["value"])]
+				txt += "[color=#%s]%-28s[/color] x%d   %s\n" % [ItemDB.rarity_color(id).to_html(false), Game.item_name(id), int(s["found"][id]), Game.money_str(d["value"])]
 			else:
 				txt += "[color=#2a5a3a]%-28s[/color]\n" % "??? (%s)" % ItemDB.RARITY_LABELS[rar]
+	txt += "\n[b]SERUM TEST LOG[/b]  (%d injections, %d subjects lost)\n" % [s["tests"], s["subjects_lost"]]
+	for id in SerumDB.EFFECTS:
+		var sd: Dictionary = ItemDB.ITEMS[id]
+		if s["identified"].has(id):
+			txt += "[color=#%s]%s[/color] (%s)\n   [color=#6a9a7a]%s[/color]\n" % [sd["color"].to_html(false), sd["name"], sd.get("unknown", "-"), SerumDB.EFFECTS[id]["text"]]
+		else:
+			txt += "[color=#2a5a3a]%s - untested[/color]\n" % sd.get("unknown", "???")
 	txt += "\n[b]RECOVERED DOCUMENTS[/b]  (%d / %d) - click to read\n" % [s["notes"].size(), LoreDB.NOTES.size()]
 	for i in LoreDB.NOTES.size():
 		if s["notes"].has(i):

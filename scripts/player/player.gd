@@ -335,6 +335,8 @@ func pick_up(li: LooseItem, quiet := false) -> void:
 		note = Game.reveal_next_note()
 	if ItemDB.rarity_index(id) >= 2 or note >= 0:
 		inspect(id, note)
+	if d.get("serum", false) and not Game.is_known(id) and Game.state["tests"] == 0:
+		Game.say("Untested syringe. Take it to the test subject in the observation cell (by the site office).", Color("40ffb0"))
 
 func inspect(id: String, note := -1) -> void:
 	_cancel_hold()

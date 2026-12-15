@@ -13,6 +13,7 @@ sections: Starting Area, Medical Waste Piles, Industrial Processing Area and the
 | | |
 | --- | --- |
 | ![Spawn](docs/01_spawn_grinder.png) | ![Pile](docs/03_pile.png) |
+| ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
 
 ---
@@ -81,12 +82,33 @@ runtime, so the repo is pure code.
   - a mysterious package
   - a discovery surge
   - an old research container
+- **Serum testing**: unlabeled syringes (amber, blue, red, black, violet, milky, gold,
+  teal) turn up in the piles. You don't know what one does until you inject it into
+  **Subject 0417** in the observation cell next to the site office (hold E). Outcomes:
+  - research payouts
+  - sedation
+  - healing
+  - lethal toxins (the subject can die; a replacement arrives after a while)
+  - mutations
+  - a whispered lore document
+  - a 3-minute ×2 value buff
+
+  Once a colour has been tested, it is identified and logged under RECORDS → SERUM TEST LOG.
+  Untested syringes never go into the grinder.
 - **Lore**: 12 classified documents tell the story of HB-9. Each one you recover strengthens
   the **Cure Signal**.
 - **The Cure** can only drop for *you* (not for workers), only in the Restricted Cell, and only
   after you have recovered at least 3 documents. It is extremely rare at first, and the odds
-  grow with documents read, detection gear and the number of restricted searches. Finding it
-  plays the ending sequence.
+  grow with documents read, detection gear and the number of restricted searches.
+  - It looks exactly like the **Glowing Syringes** of the degraded HB-9 batch. Those pay out
+    well and strengthen the cure signal, but they aren't the cure.
+  - The only way to know is to test it on the subject. When the subject recovers, the ending
+    plays.
+- **The landfill is made of objects**: every pile is a heap of hundreds of individual props,
+  and the floor is carpeted with thousands more. The props are boxes, biohazard and bin bags,
+  sharps bins, waste tubs, bottle crates, pallets, tires, gas cylinders, monitors, drums,
+  scrubs and jugs. Searching takes objects off the top of a pile, and it rebuilds as it
+  refills. See `util/junk_kit.gd`; everything is drawn through MultiMesh, so it stays fast.
 - **Decontamination Protocol (New Game+)** becomes available after $1M lifetime earnings or
   after finding the cure. It resets the run for permanent **HOPE**:
   - each point of HOPE gives +10% value and +5% search speed
@@ -113,6 +135,9 @@ scripts/
   data/upgrade_db.gd          # upgrade catalogue + compute_stats()
   data/lore_db.gd             # research notes and ending text
   util/mesh_factory.gd        # "MF": procedural meshes, materials, noise textures
+  util/junk_kit.gd            # junk prop kit (one merged mesh per kind) + MultiMesh builder
+  data/serum_db.gd            # what each syringe does to the test subject
+  world/test_subject.gd       # observation cell, Subject 0417, injections and reactions
   world/world.gd              # builds Site 9; navmesh; lights; rain; trucks; autosave
   world/garbage_pile.gd       # searchable piles (deplete and refill while playing)
   world/search_container.gd   # event containers (truck, crate, research container, package)

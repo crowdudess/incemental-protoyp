@@ -67,7 +67,7 @@ func run() -> void:
 	var g: Grinder = main.grinder
 	player.global_position = Vector3(0, 0.2, 5)
 	g.interact(player)
-	check(Game.state["inventory"].is_empty() or g.space_left() == 0, "inventory dumped into hopper")
+	check(Game.state["inventory"].filter(func(i): return Game.grindable(i)).is_empty() or g.space_left() == 0, "grindable items dumped into hopper (serums kept)")
 	await secs(12.0)
 	check(Game.state["money"] > 0.0, "grinder produced money: %s" % Game.money_str(Game.state["money"]))
 	check(Game.state["processed"] > 0, "processed %d items" % Game.state["processed"])
@@ -124,10 +124,32 @@ func run() -> void:
 		got = Game.roll_loot(1, Game.stats["luck"], true)
 		tries += 1
 	check(got == "cure", "cure is findable (%d rolls at high signal)" % tries)
+	print("== test subject")
+	var subj: TestSubject = main.subject
+	Game.state["inventory"] = ["serum_amber", "serum_white", "serum_glow"]
+	var m1: float = Game.state["money"]
+	check(not Game.is_known("serum_amber") and Game.item_name("serum_amber").begins_with("Unlabeled"), "serums start unidentified")
+	check(not Game.grindable("serum_amber"), "untested serums are kept out of the grinder")
+	for i in 3:
+		subj.interact(player)
+	check(Game.state["tests"] == 3 and Game.state["inventory"].is_empty(), "injected 3 syringes")
+	check(Game.is_known("serum_amber"), "amber identified after testing")
+	check(not Game.is_known("serum_glow"), "glowing syringes stay anonymous")
+	check(Game.state["money"] > m1, "research payouts paid")
+	check(Game.state["notes"].size() >= 4, "neural primer revealed a document")
+	subj.health = 50.0
+	subj.inject("serum_black")
+	check(subj.status == "dead", "necrotoxin can kill the subject")
+	subj._replace_t = 999.0
+	await frames(2)
+	check(subj.status == "calm" and subj.health == 100.0, "replacement subject arrives")
+	subj.inject("serum_gold")
+	check(Game.value_buff > 0.0, "gold serum grants x2 value buff")
 	Game.register_find("cure")
-	player.inspect("cure", -1)
-	ui._close_inspect()
-	await frames(5)
+	check(not Game.state["cure_found"], "finding the glowing syringe alone is not enough")
+	subj.inject("cure")
+	check(Game.state["cure_found"] and subj.status == "cured", "the cure cures the subject")
+	await secs(7.5)
 	check(ui._ending != null and ui._ending.visible, "ending sequence plays")
 	check(Game.prestige_available(), "prestige available after cure")
 

@@ -66,9 +66,28 @@ const ITEMS := {
 		"desc": "Still humming faintly. You do not open it."},
 	"patientzero": {"name": "Patient File: ZERO", "cat": "Documents", "rarity": "legendary", "weight": 0.2, "value": 5000.0, "tier": 1, "shape": "paper", "color": Color("b03030"), "chance": 0.08,
 		"desc": "The file everyone was told did not exist.", "lore": true},
+	# ---- serums: unlabeled until tested on the subject (see SerumDB) ----
+	"serum_amber": {"name": "Adrenal Stimulant", "unknown": "Unlabeled Syringe (Amber)", "cat": "Serum", "rarity": "uncommon", "weight": 0.1, "value": 6.0, "tier": 0, "shape": "syringe", "color": Color("d89a2a"), "chance": 4.0, "serum": true,
+		"desc": "Amber fluid, faintly fizzing."},
+	"serum_blue": {"name": "Ward C Sedative", "unknown": "Unlabeled Syringe (Blue)", "cat": "Serum", "rarity": "uncommon", "weight": 0.1, "value": 5.0, "tier": 0, "shape": "syringe", "color": Color("4a7ad8"), "chance": 4.0, "serum": true,
+		"desc": "Pale blue. The plunger is sticky."},
+	"serum_red": {"name": "Coagulant Compound", "unknown": "Unlabeled Syringe (Red)", "cat": "Serum", "rarity": "uncommon", "weight": 0.1, "value": 6.0, "tier": 0, "shape": "syringe", "color": Color("c02a2a"), "chance": 3.5, "serum": true,
+		"desc": "Thick and dark red. Hopefully not blood."},
+	"serum_black": {"name": "Necrotoxin N-2", "unknown": "Unlabeled Syringe (Black)", "cat": "Serum", "rarity": "uncommon", "weight": 0.1, "value": 8.0, "tier": 0, "shape": "syringe", "color": Color("161616"), "chance": 3.0, "serum": true,
+		"desc": "Opaque black. The glass is cold to the touch."},
+	"serum_purple": {"name": "Mutagen M-5", "unknown": "Unlabeled Syringe (Violet)", "cat": "Serum", "rarity": "rare", "weight": 0.1, "value": 25.0, "tier": 0, "shape": "syringe", "color": Color("9a3ad8"), "chance": 1.6, "serum": true,
+		"desc": "Violet, and it seems to swirl on its own."},
+	"serum_white": {"name": "Neural Primer", "unknown": "Unlabeled Syringe (Milky)", "cat": "Serum", "rarity": "rare", "weight": 0.1, "value": 25.0, "tier": 0, "shape": "syringe", "color": Color("e8e8e0"), "chance": 1.4, "serum": true,
+		"desc": "Milky white. Someone wrote 'MEMORY?' on the barrel."},
+	"serum_gold": {"name": "Metabolic Accelerant", "unknown": "Unlabeled Syringe (Gold)", "cat": "Serum", "rarity": "epic", "weight": 0.1, "value": 60.0, "tier": 0, "shape": "syringe", "color": Color("e8c040"), "chance": 0.45, "serum": true,
+		"desc": "Liquid gold, warm through your glove."},
+	"serum_teal": {"name": "HB-8 Trial Serum", "unknown": "Unlabeled Syringe (Teal)", "cat": "Serum", "rarity": "rare", "weight": 0.1, "value": 90.0, "tier": 1, "shape": "syringe", "color": Color("2ac0b0"), "chance": 3.0, "serum": true,
+		"desc": "Teal, with a Halvorsen batch stamp."},
+	"serum_glow": {"name": "HB-9 Degraded Batch", "unknown": "Glowing Syringe", "cat": "Serum", "rarity": "epic", "weight": 0.1, "value": 150.0, "tier": 1, "shape": "cure", "color": Color("40ffb0"), "chance": 0.9, "serum": true, "always_unknown": true,
+		"desc": "A glass syringe in a steel cradle with a green seal. The serum glows. Could this be it?"},
 	# ---- the objective ----
-	"cure": {"name": "THE CURE", "cat": "Unknown", "rarity": "mythic", "weight": 0.1, "value": 0.0, "tier": 1, "shape": "cure", "color": Color("40ffb0"), "chance": 0.0,
-		"desc": "A glass syringe in a steel cradle. The serum glows with its own light. It is warm, like a living thing.", "unique": true},
+	"cure": {"name": "THE CURE", "unknown": "Glowing Syringe", "cat": "Serum", "serum": true, "always_unknown": true, "rarity": "mythic", "weight": 0.1, "value": 0.0, "tier": 1, "shape": "cure", "color": Color("40ffb0"), "chance": 0.0,
+		"desc": "A glass syringe in a steel cradle with a green seal. The serum glows. Could this be it?", "unique": true},
 }
 
 static func get_item(id: String) -> Dictionary:
