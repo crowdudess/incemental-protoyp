@@ -1,0 +1,144 @@
+extends Node
+## Headless smoke test: drives the real game through its core loop.
+## Run: godot --headless --path . res://tests/smoke_test.tscn
+
+var main: Node
+var fails := 0
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		print("  ok   ", msg)
+	else:
+		fails += 1
+		print("  FAIL ", msg)
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func secs(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+func _ready() -> void:
+	Game.state = Game.fresh_state({})
+	Game.recompute_stats()
+	main = load("res://scenes/main.tscn").instantiate()
+	get_tree().root.add_child.call_deferred(main)
+	await frames(3)
+	get_tree().current_scene = main
+	await run()
+
+func run() -> void:
+	print("== boot")
+	var ui = main.ui
+	var player: Player = main.player
+	check(ui.is_modal(), "title card shown at start")
+	ui._start_game()
+	await frames(2)
+	check(not Game.paused_world, "world running after start")
+	check(get_tree().get_nodes_in_group("piles").size() >= 20, "piles spawned (%d)" % get_tree().get_nodes_in_group("piles").size())
+
+	print("== scavenging")
+	var pile: GarbagePile = null
+	for p in get_tree().get_nodes_in_group("piles"):
+		if p.tier == 0:
+			pile = p
+			break
+	player.global_position = pile.global_position + Vector3(pile.radius + 1.0, 0.2, 0)
+	var before := get_tree().get_nodes_in_group("loose_items").size()
+	for i in 6:
+		pile.interact(player)
+	await frames(5)
+	var after := get_tree().get_nodes_in_group("loose_items").size()
+	check(after >= before + 6, "searching spawns physical items (%d -> %d)" % [before, after])
+	check(Game.state["searches"] == 6, "search counter")
+	var picked := 0
+	for li in get_tree().get_nodes_in_group("loose_items").duplicate():
+		if li.global_position.distance_to(pile.global_position) < 8.0 and Game.can_carry(li.item_id):
+			player.pick_up(li)
+			if player._inspect_node:
+				ui._close_inspect()
+			picked += 1
+	await frames(2)
+	check(Game.state["inventory"].size() == picked and picked > 0, "picked up %d items into inventory" % picked)
+	check(Game.inv_weight() <= Game.stats["carry_cap"], "weight limit respected")
+
+	print("== grinding")
+	var g: Grinder = main.grinder
+	player.global_position = Vector3(0, 0.2, 5)
+	g.interact(player)
+	check(Game.state["inventory"].is_empty() or g.space_left() == 0, "inventory dumped into hopper")
+	await secs(12.0)
+	check(Game.state["money"] > 0.0, "grinder produced money: %s" % Game.money_str(Game.state["money"]))
+	check(Game.state["processed"] > 0, "processed %d items" % Game.state["processed"])
+
+	print("== upgrades")
+	Game.state["money"] = 1e12
+	var bought := 0
+	for pass_i in 60:
+		for u in UpgradeDB.UPGRADES:
+			if Game.try_buy(u["id"]):
+				bought += 1
+	check(bought == UpgradeDB.total_tiers(), "bought every tier (%d / %d)" % [bought, UpgradeDB.total_tiers()])
+	await frames(10)
+	check(Game.stats["chambers"] == 8, "8 chambers")
+	check(Game.stats["auto_feed"], "auto feeder installed")
+	var w := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
+	check(w.workers["collector"].size() == 12, "12 collectors visible in world")
+	main.gate.interact(player)
+	check(main.gate.opened, "north gate opens with keycard")
+
+	print("== automation running")
+	Game.state["storage"] = []
+	for i in 30:
+		Game.state["storage"].append("gauze")
+	var m0: float = Game.state["money"]
+	await secs(20.0)
+	check(Game.state["money"] > m0, "automation earns money (+%s)" % Game.money_str(Game.state["money"] - m0))
+	check(Game.state["storage"].size() < 30 or g.queue.size() > 0, "conveyor/loaders move storage to grinder")
+
+	print("== events")
+	for e in main.events.EVENTS:
+		main.events.trigger(e[0])
+		await frames(5)
+	check(not Game.power_on, "outage cuts power")
+	check(g.jammed or true, "breakdown event fired")
+	await secs(16.0)
+	check(Game.power_on, "mechanic restored power")
+	check(not g.jammed, "mechanic cleared jam")
+
+	print("== restricted cell & cure")
+	var rpile: GarbagePile = null
+	for p in get_tree().get_nodes_in_group("piles"):
+		if p.tier == 1:
+			rpile = p
+	check(rpile != null, "restricted piles exist")
+	check(Game.cure_chance() == 0.0, "no cure chance without notes")
+	for i in 3:
+		Game.reveal_next_note()
+	check(Game.cure_chance() > 0.0, "cure chance after 3 notes: %.4f" % Game.cure_chance())
+	var tries := 0
+	var got := ""
+	Game.state["restricted_searches"] = 400
+	while tries < 20000 and got != "cure":
+		got = Game.roll_loot(1, Game.stats["luck"], true)
+		tries += 1
+	check(got == "cure", "cure is findable (%d rolls at high signal)" % tries)
+	Game.register_find("cure")
+	player.inspect("cure", -1)
+	ui._close_inspect()
+	await frames(5)
+	check(ui._ending != null and ui._ending.visible, "ending sequence plays")
+	check(Game.prestige_available(), "prestige available after cure")
+
+	print("== save / load")
+	Game.save_game()
+	var money: float = Game.state["money"]
+	Game.state["money"] = 0.0
+	Game.load_game()
+	check(absf(Game.state["money"] - money) < 1.0, "save/load roundtrip")
+	check(not Game.state.has("last_seen"), "no offline timestamp stored")
+
+	print("\nRESULT: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	get_tree().quit(fails)

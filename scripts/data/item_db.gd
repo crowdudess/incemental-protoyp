@@ -1,0 +1,81 @@
+class_name ItemDB
+extends RefCounted
+## Material catalogue. Every system reads from this table; add new materials here.
+## weight: kg, value: base processing value ($), tier: 0 = open landfill, 1 = restricted cell.
+## chance: relative drop weight. shape/color drive the procedural mesh (see MeshFactory).
+
+const RARITY_ORDER := ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
+const RARITY_COLORS := {
+	"common": Color("9a9a86"), "uncommon": Color("7fa05a"), "rare": Color("4f8fc0"),
+	"epic": Color("a060c8"), "legendary": Color("d8a63a"), "mythic": Color("40ffb0"),
+}
+const RARITY_LABELS := {
+	"common": "Common", "uncommon": "Uncommon", "rare": "Rare",
+	"epic": "Epic", "legendary": "Legendary", "mythic": "???",
+}
+
+const ITEMS := {
+	# ---- common ----
+	"gauze": {"name": "Soiled Gauze", "cat": "Contaminated", "rarity": "common", "weight": 0.3, "value": 1.0, "tier": 0, "shape": "bag", "color": Color("9c8f6a"), "chance": 30.0,
+		"desc": "A wad of yellowed gauze. Still damp. Do not think about why."},
+	"gloves": {"name": "Used Latex Gloves", "cat": "Contaminated", "rarity": "common", "weight": 0.2, "value": 1.0, "tier": 0, "shape": "bag", "color": Color("8fa8a0"), "chance": 28.0,
+		"desc": "A tangled knot of gloves turned inside-out."},
+	"pillbottle": {"name": "Empty Pill Bottle", "cat": "Containers", "rarity": "common", "weight": 0.2, "value": 2.0, "tier": 0, "shape": "cylinder", "color": Color("b46a2a"), "chance": 26.0,
+		"desc": "Amber plastic. The label has been scratched off deliberately."},
+	"ivbag": {"name": "Drained IV Bag", "cat": "Containers", "rarity": "common", "weight": 0.4, "value": 2.0, "tier": 0, "shape": "flat", "color": Color("cfd6d0"), "chance": 22.0,
+		"desc": "A collapsed saline bag. Something dark has dried at the port."},
+	"syringe": {"name": "Discarded Syringe", "cat": "Sharps", "rarity": "common", "weight": 0.1, "value": 3.0, "tier": 0, "shape": "syringe", "color": Color("d8d8d0"), "chance": 20.0,
+		"desc": "Bent needle, cracked barrel. Not the one you are looking for."},
+	"meds": {"name": "Expired Medication", "cat": "Pharmaceutical", "rarity": "common", "weight": 0.3, "value": 4.0, "tier": 0, "shape": "box", "color": Color("d0c8b0"), "chance": 18.0,
+		"desc": "Blister packs that expired eleven years ago. Half the pills are missing."},
+	"tubing": {"name": "Tangled Tubing", "cat": "Contaminated", "rarity": "common", "weight": 0.6, "value": 3.0, "tier": 0, "shape": "bag", "color": Color("7a9a8a"), "chance": 16.0,
+		"desc": "Meters of surgical tubing knotted around itself like a nest."},
+	# ---- uncommon ----
+	"sealedvial": {"name": "Sealed Vial", "cat": "Containers", "rarity": "uncommon", "weight": 0.1, "value": 12.0, "tier": 0, "shape": "vial", "color": Color("7ab0c0"), "chance": 9.0,
+		"desc": "Still sealed. The liquid inside moves slower than it should."},
+	"scalpel": {"name": "Surgical Instruments", "cat": "Instruments", "rarity": "uncommon", "weight": 0.5, "value": 15.0, "tier": 0, "shape": "flat", "color": Color("aab0b4"), "chance": 8.0,
+		"desc": "A roll of scalpels and clamps. Stainless, mostly."},
+	"oxygen": {"name": "Oxygen Canister", "cat": "Equipment", "rarity": "uncommon", "weight": 3.5, "value": 22.0, "tier": 0, "shape": "cylinder", "color": Color("3a6a4a"), "chance": 7.0,
+		"desc": "A dented green canister. The gauge reads empty. You hope."},
+	"bloodbag": {"name": "Blood Bag", "cat": "Biological", "rarity": "uncommon", "weight": 0.5, "value": 18.0, "tier": 0, "shape": "flat", "color": Color("5a1010"), "chance": 6.0,
+		"desc": "Unlabeled. Unrefrigerated. It is warm."},
+	"labglass": {"name": "Laboratory Glassware", "cat": "Laboratory", "rarity": "uncommon", "weight": 1.0, "value": 16.0, "tier": 0, "shape": "vial", "color": Color("a0c0c8"), "chance": 7.0,
+		"desc": "Beakers and flasks, some fused together by heat."},
+	# ---- rare ----
+	"monitor": {"name": "Broken Patient Monitor", "cat": "Equipment", "rarity": "rare", "weight": 6.0, "value": 70.0, "tier": 0, "shape": "box", "color": Color("4a4e50"), "chance": 2.5,
+		"desc": "The screen is shattered. It flickers on when you lift it, showing a flat line."},
+	"specimen": {"name": "Specimen Jar", "cat": "Biological", "rarity": "rare", "weight": 2.0, "value": 85.0, "tier": 0, "shape": "jar", "color": Color("6a7a3a"), "chance": 2.2,
+		"desc": "Something curled in formaldehyde. It has too many joints."},
+	"centrifuge": {"name": "Centrifuge Rotor", "cat": "Laboratory", "rarity": "rare", "weight": 4.0, "value": 95.0, "tier": 0, "shape": "cylinder", "color": Color("8a8e90"), "chance": 1.8,
+		"desc": "Precision-machined titanium. Worth something to someone."},
+	"document": {"name": "Classified Document", "cat": "Documents", "rarity": "rare", "weight": 0.1, "value": 40.0, "tier": 0, "shape": "paper", "color": Color("d8cfa8"), "chance": 1.6,
+		"desc": "A folder stamped with a red seal. Read it before you grind it.", "lore": true},
+	# ---- epic ----
+	"cryobox": {"name": "Cryo Transport Case", "cat": "Research", "rarity": "epic", "weight": 8.0, "value": 450.0, "tier": 0, "shape": "box", "color": Color("2a4a6a"), "chance": 0.35,
+		"desc": "Frost still clings to the seams. The lock has been cut."},
+	"serumrack": {"name": "Serum Rack", "cat": "Research", "rarity": "epic", "weight": 1.5, "value": 380.0, "tier": 0, "shape": "vial", "color": Color("3ac0a0"), "chance": 0.3,
+		"desc": "Twelve slots. Eleven empty. The last vial is labeled only with a date."},
+	# ---- restricted cell exclusives ----
+	"biosample": {"name": "Quarantined Bio-Sample", "cat": "Biological", "rarity": "rare", "weight": 1.0, "value": 160.0, "tier": 1, "shape": "jar", "color": Color("3a8a3a"), "chance": 5.0,
+		"desc": "Triple-bagged and stamped LEVEL 4. The bags are breathing."},
+	"harddrive": {"name": "Research Hard Drive", "cat": "Research", "rarity": "rare", "weight": 0.8, "value": 190.0, "tier": 1, "shape": "box", "color": Color("2a2e30"), "chance": 4.0,
+		"desc": "A drive pulled from a server rack. Scorched, deliberately."},
+	"failedcure": {"name": "Failed Cure Prototype", "cat": "Research", "rarity": "epic", "weight": 0.3, "value": 900.0, "tier": 1, "shape": "syringe", "color": Color("7a3ad0"), "chance": 1.0,
+		"desc": "A syringe marked TRIAL 31 - REJECTED. The fluid has separated into layers."},
+	"incubator": {"name": "Portable Incubator", "cat": "Research", "rarity": "epic", "weight": 12.0, "value": 1400.0, "tier": 1, "shape": "box", "color": Color("8a9a9a"), "chance": 0.6,
+		"desc": "Still humming faintly. You do not open it."},
+	"patientzero": {"name": "Patient File: ZERO", "cat": "Documents", "rarity": "legendary", "weight": 0.2, "value": 5000.0, "tier": 1, "shape": "paper", "color": Color("b03030"), "chance": 0.08,
+		"desc": "The file everyone was told did not exist.", "lore": true},
+	# ---- the objective ----
+	"cure": {"name": "THE CURE", "cat": "Unknown", "rarity": "mythic", "weight": 0.1, "value": 0.0, "tier": 1, "shape": "cure", "color": Color("40ffb0"), "chance": 0.0,
+		"desc": "A glass syringe in a steel cradle. The serum glows with its own light. It is warm, like a living thing.", "unique": true},
+}
+
+static func get_item(id: String) -> Dictionary:
+	return ITEMS.get(id, {})
+
+static func rarity_index(id: String) -> int:
+	return RARITY_ORDER.find(ITEMS[id]["rarity"])
+
+static func rarity_color(id: String) -> Color:
+	return RARITY_COLORS[ITEMS[id]["rarity"]]

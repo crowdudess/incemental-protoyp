@@ -1,0 +1,409 @@
+class_name Player
+extends CharacterBody3D
+## First-person scavenger. Walk, look, dig, carry, dump. Visible hands, carried gear
+## (bag -> cart -> gurney -> hauler), hold-to-interact and an inspection mode for finds.
+
+const WALK := 4.0
+const SPRINT := 6.6
+const JUMP := 4.2
+const GRAVITY := 14.0
+const REACH := 3.3
+
+var ui: Node
+var camera: Camera3D
+var head: Node3D
+var hands: Node3D
+var hand_l: Node3D
+var hand_r: Node3D
+var flashlight: SpotLight3D
+var mouse_sens := 0.0022
+var stamina := 1.0
+
+var _pitch := 0.0
+var _bob_t := 0.0
+var _step_dist := 0.0
+var _sway := Vector2.ZERO
+var _target: Node = null
+var _hold_t := 0.0
+var _hold_need := 0.0
+var _holding := false
+var _anim := ""        # "", "reach", "throw"
+var _anim_t := 0.0
+var _magnet_t := 0.0
+var _inspect_node: Node3D = null
+var _carry_bag: MeshInstance3D
+var _carts: Array = []           # index = gear tier (3..5)
+var _cart_fill: MeshInstance3D
+var _ray_hit_point := Vector3.ZERO
+var _block := 0.0
+
+func _ready() -> void:
+	add_to_group("player")
+	collision_layer = 2
+	collision_mask = 1
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.35
+	cap.height = 1.8
+	cs.shape = cap
+	cs.position.y = 0.9
+	add_child(cs)
+	head = Node3D.new()
+	head.position.y = 1.65
+	add_child(head)
+	camera = Camera3D.new()
+	camera.fov = 75.0
+	camera.near = 0.05
+	camera.far = 400.0
+	head.add_child(camera)
+	camera.current = true
+	flashlight = SpotLight3D.new()
+	flashlight.light_color = Color("fff0d0")
+	flashlight.light_energy = 3.0
+	flashlight.spot_range = 22.0
+	flashlight.spot_angle = 28.0
+	flashlight.spot_attenuation = 1.2
+	flashlight.shadow_enabled = true
+	flashlight.position = Vector3(0.25, -0.15, 0)
+	camera.add_child(flashlight)
+	_build_hands()
+	_build_carts()
+	Game.inventory_changed.connect(_update_carry_visual)
+	Game.stats_changed.connect(_update_carry_visual)
+	_update_carry_visual()
+
+# ---------------- hands & gear ----------------
+func _build_hands() -> void:
+	hands = Node3D.new()
+	camera.add_child(hands)
+	var sleeve := MF.mat(Color("2e3a28"), 0.95)
+	var glove := MF.mat(Color("b89a2a"), 0.6)
+	for side in [-1, 1]:
+		var h := Node3D.new()
+		h.position = Vector3(0.26 * side, -0.28, -0.42)
+		var arm := MF.capsule(0.055, 0.45, sleeve, Vector3(0, 0, 0.18))
+		arm.rotation.x = PI / 2
+		h.add_child(arm)
+		var palm := MF.box(Vector3(0.09, 0.04, 0.11), glove, Vector3(0, 0, -0.06))
+		h.add_child(palm)
+		for f in 4:
+			var finger := MF.box(Vector3(0.018, 0.022, 0.06), glove, Vector3(-0.033 + f * 0.022, -0.005, -0.14))
+			finger.rotation.x = 0.3
+			h.add_child(finger)
+		var thumb := MF.box(Vector3(0.02, 0.022, 0.05), glove, Vector3(-0.055 * side, 0.0, -0.08))
+		thumb.rotation.y = 0.6 * side
+		h.add_child(thumb)
+		h.rotation = Vector3(0.15, -0.1 * side, 0)
+		for c in h.get_children():
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hands.add_child(h)
+		if side < 0:
+			hand_l = h
+		else:
+			hand_r = h
+	_carry_bag = MF.lumpy(0.16, 0.2, 3, MF.bag(), 0.4)
+	_carry_bag.position = Vector3(0.02, -0.16, -0.05)
+	_carry_bag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hand_l.add_child(_carry_bag)
+
+func _build_carts() -> void:
+	_carts.resize(6)
+	var root := Node3D.new()
+	root.position = Vector3(0, 0, -1.15)
+	add_child(root)
+	# tier 3: shopping cart
+	var cart := Node3D.new()
+	var wire := MF.mat(Color("8a8a84"), 0.4, 0.8)
+	cart.add_child(MF.box(Vector3(0.6, 0.04, 0.9), wire, Vector3(0, 0.5, 0)))
+	for x in [-0.3, 0.3]:
+		cart.add_child(MF.box(Vector3(0.03, 0.5, 0.9), MF.chainlink(), Vector3(x, 0.75, 0)))
+	cart.add_child(MF.box(Vector3(0.6, 0.5, 0.03), MF.chainlink(), Vector3(0, 0.75, -0.45)))
+	cart.add_child(MF.box(Vector3(0.7, 0.04, 0.04), MF.mat(Color("8a1a1a")), Vector3(0, 1.0, 0.52)))
+	for x in [-0.25, 0.25]:
+		for z in [-0.4, 0.4]:
+			cart.add_child(MF.cyl(0.015, 0.015, 0.45, wire, Vector3(x, 0.25, z)))
+			cart.add_child(MF.sphere(0.05, MF.mat(Color("111111")), Vector3(x, 0.05, z)))
+	_carts[3] = cart
+	# tier 4: hospital gurney
+	var gur := Node3D.new()
+	gur.add_child(MF.box(Vector3(0.7, 0.12, 1.4), MF.mat(Color("8a9a9a"), 0.6), Vector3(0, 0.75, -0.2)))
+	gur.add_child(MF.box(Vector3(0.66, 0.06, 1.36), MF.mat(Color("5a6a5a"), 0.9), Vector3(0, 0.84, -0.2)))
+	gur.add_child(MF.box(Vector3(0.7, 0.04, 0.04), wire, Vector3(0, 1.0, 0.52)))
+	for x in [-0.3, 0.3]:
+		for z in [-0.8, 0.4]:
+			gur.add_child(MF.cyl(0.02, 0.02, 0.7, wire, Vector3(x, 0.38, z)))
+			gur.add_child(MF.sphere(0.06, MF.mat(Color("111111")), Vector3(x, 0.06, z)))
+	_carts[4] = gur
+	# tier 5: industrial hauler
+	var hl := Node3D.new()
+	var yel := MF.mat(Color("b08a1c"), 0.7, 0.3)
+	hl.add_child(MF.box(Vector3(0.85, 0.42, 1.3), yel, Vector3(0, 0.42, -0.45)))
+	hl.add_child(MF.box(Vector3(0.87, 0.06, 1.32), MF.hazard(), Vector3(0, 0.62, -0.45)))
+	for xx in [-0.4, 0.4]:
+		hl.add_child(MF.box(Vector3(0.04, 0.45, 0.04), MF.mat(Color("1a1a1a")), Vector3(xx, 0.8, 0.3)))
+	hl.add_child(MF.box(Vector3(0.84, 0.05, 0.05), MF.mat(Color("1a1a1a")), Vector3(0, 1.02, 0.3)))
+	for x in [-0.45, 0.45]:
+		for z in [-0.8, 0.2]:
+			var w := MF.cyl(0.15, 0.15, 0.12, MF.mat(Color("111111")), Vector3(x, 0.15, z))
+			w.rotation.z = PI / 2
+			hl.add_child(w)
+	_carts[5] = hl
+	for t in [3, 4, 5]:
+		_carts[t].visible = false
+		root.add_child(_carts[t])
+	_cart_fill = MF.lumpy(0.4, 0.35, 21, MF.junk(), 0.4)
+	_cart_fill.position = Vector3(0, 0.85, -0.2)
+	root.add_child(_cart_fill)
+
+func _update_carry_visual() -> void:
+	if not Game.stats.has("gear_tier"):
+		return
+	var tier: int = Game.stats["gear_tier"]
+	var f := clampf(Game.inv_weight() / maxf(1.0, Game.stats["carry_cap"]), 0.0, 1.0)
+	var has_items: bool = Game.state["inventory"].size() > 0
+	for t in [3, 4, 5]:
+		_carts[t].visible = tier == t
+	_cart_fill.visible = tier >= 3 and has_items
+	_cart_fill.scale = Vector3(1.0 + (tier - 3) * 0.3, maxf(0.1, f), 1.0 + (tier - 3) * 0.3)
+	_cart_fill.position = Vector3(0, [0.55, 0.85, 0.6][tier - 3] if tier >= 3 else 0.55, -0.3)
+	_carry_bag.visible = tier in [1, 2] and has_items
+	_carry_bag.scale = Vector3.ONE * (0.6 + f * (0.8 if tier == 1 else 1.3))
+	hand_l.visible = true
+
+# ---------------- input ----------------
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if _inspect_node:
+			_inspect_node.rotate_y(event.relative.x * 0.01)
+			_inspect_node.rotate_x(event.relative.y * 0.01)
+			return
+		rotate_y(-event.relative.x * mouse_sens)
+		_pitch = clampf(_pitch - event.relative.y * mouse_sens, -1.45, 1.45)
+		head.rotation.x = _pitch
+		_sway += event.relative * 0.0004
+	if event.is_action_pressed("flashlight"):
+		flashlight.visible = not flashlight.visible
+		Sfx.play("click", -6.0)
+
+func frozen() -> bool:
+	return ui != null and ui.is_modal()
+
+func _physics_process(delta: float) -> void:
+	if Game.paused_world:
+		return
+	var input := Vector2.ZERO
+	if not frozen() and _inspect_node == null:
+		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
+	var weight_f := clampf(Game.inv_weight() / maxf(1.0, Game.stats["carry_cap"]), 0.0, 1.0)
+	var sprinting := Input.is_action_pressed("sprint") and input.length() > 0.1 and stamina > 0.05 and not frozen()
+	stamina = clampf(stamina + (-0.18 if sprinting else 0.12) * delta, 0.0, 1.0)
+	var speed = (SPRINT if sprinting else WALK) * Game.stats["move_speed"] * (1.0 - weight_f * 0.3)
+	if _holding:
+		speed *= 0.2
+	var accel := 10.0 if is_on_floor() else 3.0
+	velocity.x = lerpf(velocity.x, dir.x * speed, accel * delta)
+	velocity.z = lerpf(velocity.z, dir.z * speed, accel * delta)
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif Input.is_action_just_pressed("jump") and not frozen():
+		velocity.y = JUMP
+	move_and_slide()
+	# footsteps & head bob
+	var hv := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and hv > 0.5:
+		_bob_t += delta * hv * 1.9
+		_step_dist += hv * delta
+		if _step_dist > (2.0 if sprinting else 1.6):
+			_step_dist = 0.0
+			Sfx.play("footstep", -8.0 + (2.0 if sprinting else 0.0), 0.15)
+	else:
+		_bob_t = lerpf(_bob_t, roundf(_bob_t / PI) * PI, delta * 5.0)
+	head.position.y = 1.65 + sin(_bob_t * 2.0) * 0.035 * minf(1.0, hv / 4.0)
+	head.position.x = cos(_bob_t) * 0.025 * minf(1.0, hv / 4.0)
+	# keep inside the map
+	global_position.x = clampf(global_position.x, -68.0, 68.0)
+	global_position.z = clampf(global_position.z, -98.0, 58.0)
+	if global_position.y < -10.0:
+		global_position = Vector3(0, 2, 14)
+
+func _process(delta: float) -> void:
+	if Game.paused_world:
+		return
+	_animate_hands(delta)
+	if _inspect_node:
+		_inspect_node.rotate_y(delta * 0.3)
+		return
+	if frozen():
+		_cancel_hold()
+		ui.set_prompt("")
+		return
+	_update_target()
+	_update_interaction(delta)
+	_magnet(delta)
+
+# ---------------- interaction ----------------
+func _update_target() -> void:
+	var space := get_world_3d().direct_space_state
+	var from := camera.global_position
+	var to := from - camera.global_transform.basis.z * REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 4)
+	q.exclude = [get_rid()]
+	q.collide_with_areas = true
+	var hit := space.intersect_ray(q)
+	var t: Node = null
+	if hit:
+		_ray_hit_point = hit["position"]
+		var n: Node = hit["collider"]
+		while n and not n.has_method("interact_prompt"):
+			n = n.get_parent()
+		t = n
+	if t != _target:
+		_cancel_hold()
+		_target = t
+	var prompt := ""
+	if _target and is_instance_valid(_target):
+		prompt = _target.interact_prompt(self)
+	ui.set_prompt(prompt)
+
+func _update_interaction(delta: float) -> void:
+	if _block > 0.0:
+		_block -= delta
+		return
+	if _target == null or not is_instance_valid(_target):
+		_cancel_hold()
+		return
+	if Input.is_action_just_pressed("interact"):
+		var need: float = _target.interact_hold_time(self)
+		if need == 0.0:
+			_target.interact(self)
+		elif need > 0.0:
+			_holding = true
+			_hold_need = need
+			_hold_t = 0.0
+	if _holding:
+		if not Input.is_action_pressed("interact"):
+			_cancel_hold()
+			return
+		_hold_t += delta
+		ui.set_hold(_hold_t / _hold_need)
+		if fmod(_hold_t, 0.45) < delta and _target is GarbagePile:
+			Sfx.play("rustle", -10.0, 0.3)
+		if _hold_t >= _hold_need:
+			_target.interact(self)
+			# keep holding to keep digging
+			var need: float = _target.interact_hold_time(self) if is_instance_valid(_target) else -1.0
+			if need > 0.0:
+				_hold_t = 0.0
+				_hold_need = need
+			else:
+				_cancel_hold()
+
+func _cancel_hold() -> void:
+	_holding = false
+	_hold_t = 0.0
+	if ui:
+		ui.set_hold(-1.0)
+
+func _magnet(delta: float) -> void:
+	var r: float = Game.stats["magnet"]
+	if r <= 0.0:
+		return
+	_magnet_t -= delta
+	if _magnet_t > 0.0:
+		return
+	_magnet_t = 0.25
+	for li in get_tree().get_nodes_in_group("loose_items"):
+		if li.global_position.distance_to(global_position + Vector3(0, 0.5, 0)) < r:
+			if ItemDB.rarity_index(li.item_id) < 2 and Game.can_carry(li.item_id):
+				pick_up(li, true)
+
+func pick_up(li: LooseItem, quiet := false) -> void:
+	var id := li.item_id
+	if not Game.add_to_inventory(id):
+		Sfx.play("deny", -8.0, 0.0)
+		Game.say("Too heavy. Upgrade your gear or empty your bag.", Color("c06040"))
+		return
+	li.remove_from_group("loose_items")
+	li.queue_free()
+	Sfx.play("pickup", -4.0 if not quiet else -10.0)
+	if not quiet:
+		_play("reach")
+	var d: Dictionary = ItemDB.ITEMS[id]
+	var note := -1
+	if d.get("lore", false):
+		note = Game.reveal_next_note()
+	if ItemDB.rarity_index(id) >= 2 or note >= 0:
+		inspect(id, note)
+
+func inspect(id: String, note := -1) -> void:
+	_cancel_hold()
+	_inspect_node = MF.item_mesh(id)
+	camera.add_child(_inspect_node)
+	_inspect_node.position = Vector3(0, 0.06, -0.62)
+	_inspect_node.scale = Vector3.ONE * 0.85
+	_inspect_node.rotation = Vector3(0.4, 0.6, 0)
+	var key := OmniLight3D.new()
+	key.light_color = Color("e8e0c8")
+	key.light_energy = 1.2
+	key.omni_range = 1.5
+	key.position = Vector3(0.3, 0.3, 0.4)
+	_inspect_node.add_child(key)
+	hands.visible = false
+	if ItemDB.rarity_index(id) >= 3:
+		Sfx.play("heartbeat", -4.0, 0.0)
+	ui.show_inspect(id, note, _end_inspect)
+
+func _end_inspect() -> void:
+	if _inspect_node:
+		_inspect_node.queue_free()
+	_inspect_node = null
+	hands.visible = true
+	_block = 0.3
+
+func open_terminal() -> void:
+	ui.open_terminal()
+
+func hand_position() -> Vector3:
+	return camera.global_position - camera.global_transform.basis.z * 0.8 - Vector3(0, 0.3, 0)
+
+func play_throw() -> void:
+	_play("throw")
+
+func _play(a: String) -> void:
+	_anim = a
+	_anim_t = 0.0
+
+func _animate_hands(delta: float) -> void:
+	_sway = _sway.lerp(Vector2.ZERO, delta * 6.0)
+	var hv := Vector2(velocity.x, velocity.z).length()
+	var bob := Vector3(cos(_bob_t) * 0.012, absf(sin(_bob_t)) * 0.015, 0) * minf(1.0, hv / 4.0)
+	var idle := Vector3(0, sin(Time.get_ticks_msec() * 0.0015) * 0.004, 0)
+	hands.position = Vector3(-_sway.x, _sway.y, 0) + bob + idle
+	var tier: int = Game.stats["gear_tier"]
+	var pushing := tier >= 3
+	var base_l := Vector3(-0.26, -0.28, -0.42)
+	var base_r := Vector3(0.26, -0.28, -0.42)
+	if pushing:
+		# hands grip the cart handle, which sits low in front
+		base_l = Vector3(-0.22, -0.42, -0.5)
+		base_r = Vector3(0.22, -0.42, -0.5)
+	var off_l := Vector3.ZERO
+	var off_r := Vector3.ZERO
+	if _holding:
+		# digging: alternating clawing motion
+		var t := _hold_t * 9.0
+		off_r = Vector3(0, -0.1 + sin(t) * 0.08, -0.15 + cos(t) * 0.08)
+		off_l = Vector3(0, -0.1 + sin(t + PI) * 0.08, -0.15 + cos(t + PI) * 0.08)
+	if _anim != "":
+		_anim_t += delta
+		var k := sin(clampf(_anim_t / 0.35, 0.0, 1.0) * PI)
+		if _anim == "reach":
+			off_r += Vector3(-0.05, -0.12, -0.3) * k
+		elif _anim == "throw":
+			off_r += Vector3(-0.08, 0.12, -0.35) * k
+			off_l += Vector3(0.08, 0.12, -0.35) * k
+		if _anim_t >= 0.35:
+			_anim = ""
+	hand_l.position = hand_l.position.lerp(base_l + off_l, delta * 14.0)
+	hand_r.position = hand_r.position.lerp(base_r + off_r, delta * 14.0)

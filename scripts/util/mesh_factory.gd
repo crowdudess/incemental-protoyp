@@ -1,0 +1,375 @@
+class_name MF
+extends RefCounted
+## Procedural meshes, materials and textures. The game ships with zero art assets:
+## everything is generated at runtime from primitives, noise and images.
+
+static var _mats := {}
+static var _texs := {}
+
+# ---------------- materials ----------------
+static func mat(color: Color, rough := 0.8, metal := 0.1, emissive := Color.BLACK, emission := 0.0) -> StandardMaterial3D:
+	var key := "%s|%s|%s|%s|%s" % [color.to_html(), rough, metal, emissive.to_html(), emission]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	if emission > 0.0:
+		m.emission_enabled = true
+		m.emission = emissive
+		m.emission_energy_multiplier = emission
+	_mats[key] = m
+	return m
+
+static func glass(color: Color, alpha := 0.6, glow := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(color, alpha)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.1
+	m.metallic = 0.2
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = glow
+	return m
+
+static func noise_tex(key: String, seed: int, freq: float, colors: Array, size := 256, fractal := 5) -> NoiseTexture2D:
+	if _texs.has(key):
+		return _texs[key]
+	var n := FastNoiseLite.new()
+	n.seed = seed
+	n.frequency = freq
+	n.fractal_octaves = fractal
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	var g := Gradient.new()
+	var offs := PackedFloat32Array()
+	var cols := PackedColorArray()
+	for i in colors.size():
+		offs.append(float(i) / maxf(1.0, colors.size() - 1.0))
+		cols.append(colors[i])
+	g.offsets = offs
+	g.colors = cols
+	var t := NoiseTexture2D.new()
+	t.width = size
+	t.height = size
+	t.seamless = true
+	t.noise = n
+	t.color_ramp = g
+	_texs[key] = t
+	return t
+
+static func noise_normal(key: String, seed: int, freq: float) -> NoiseTexture2D:
+	if _texs.has(key):
+		return _texs[key]
+	var n := FastNoiseLite.new()
+	n.seed = seed
+	n.frequency = freq
+	n.fractal_octaves = 4
+	var t := NoiseTexture2D.new()
+	t.width = 256
+	t.height = 256
+	t.seamless = true
+	t.as_normal_map = true
+	t.bump_strength = 6.0
+	t.noise = n
+	_texs[key] = t
+	return t
+
+static func textured(key: String, albedo: Texture2D, uv_scale: float, rough := 0.9, metal := 0.0, normal_key := "") -> StandardMaterial3D:
+	var mk := "tm_" + key
+	if _mats.has(mk):
+		return _mats[mk]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = albedo
+	m.roughness = rough
+	m.metallic = metal
+	m.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	if normal_key != "":
+		m.normal_enabled = true
+		m.normal_texture = noise_normal(normal_key, key.hash(), 0.05)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mats[mk] = m
+	return m
+
+static func mud() -> StandardMaterial3D:
+	return textured("mud", noise_tex("mud", 3, 0.02, [Color("1c1913"), Color("2c261c"), Color("3d3426"), Color("4a3f2e"), Color("2e3322")]), 0.08, 0.95, 0.0, "mudn")
+
+static func rust() -> StandardMaterial3D:
+	return textured("rust", noise_tex("rust", 7, 0.03, [Color("2a1a10"), Color("5a3a24"), Color("7a4a28"), Color("4a3a30"), Color("6a6a60")]), 0.5, 0.85, 0.35, "rustn")
+
+static func metal() -> StandardMaterial3D:
+	return textured("metal", noise_tex("metal", 11, 0.015, [Color("3a3c3a"), Color("5a5e5c"), Color("4c4a44"), Color("6a5a40")]), 0.4, 0.6, 0.65, "metn")
+
+static func green_metal() -> StandardMaterial3D:
+	return textured("gmetal", noise_tex("gmetal", 13, 0.02, [Color("26301f"), Color("3c4a38"), Color("4a5a44"), Color("5a4030")]), 0.4, 0.75, 0.4)
+
+static func concrete() -> StandardMaterial3D:
+	return textured("concrete", noise_tex("concrete", 17, 0.05, [Color("3a3a34"), Color("4e4e48"), Color("5a5a54"), Color("44483e")]), 0.3, 0.95, 0.0, "conn")
+
+static func junk() -> StandardMaterial3D:
+	return textured("junk", noise_tex("junk", 19, 0.035, [Color("141210"), Color("2a2418"), Color("3a3226"), Color("2e2a20"), Color("4a4232"), Color("22201a"), Color("5a5040"), Color("1c1a14")], 256, 3), 0.35, 0.92, 0.05, "junkn")
+
+static func bag() -> StandardMaterial3D:
+	return textured("bag", noise_tex("bag", 23, 0.06, [Color("121412"), Color("1e211e"), Color("2a2e2a"), Color("161816")]), 1.0, 0.35, 0.1)
+
+static func red_bag() -> StandardMaterial3D:
+	return textured("rbag", noise_tex("rbag", 29, 0.06, [Color("4a1010"), Color("6a1a18"), Color("7a2a22"), Color("501414")]), 1.0, 0.4, 0.1)
+
+static func hazard() -> StandardMaterial3D:
+	if _mats.has("hazard"):
+		return _mats["hazard"]
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var stripe := int((x + y) / 16.0) % 2 == 0
+			img.set_pixel(x, y, Color("c8a020") if stripe else Color("1a1a14"))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.roughness = 0.8
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(1, 1, 1)
+	_mats["hazard"] = m
+	return m
+
+static func chainlink() -> StandardMaterial3D:
+	if _mats.has("chain"):
+		return _mats["chain"]
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for i in 32:
+		for o in [0, 1]:
+			img.set_pixel(i, (i + o) % 32, Color(0.6, 0.6, 0.55, 1))
+			img.set_pixel(i, (31 - i + o) % 32, Color(0.6, 0.6, 0.55, 1))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.metallic = 0.6
+	m.roughness = 0.6
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	_mats["chain"] = m
+	return m
+
+# ---------------- primitives ----------------
+static func box(size: Vector3, m: Material, pos := Vector3.ZERO, shadow := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	mi.mesh = b
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+static func cyl(r_top: float, r_bot: float, h: float, m: Material, pos := Vector3.ZERO, segs := 12) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = r_top
+	c.bottom_radius = r_bot
+	c.height = h
+	c.radial_segments = segs
+	mi.mesh = c
+	mi.material_override = m
+	mi.position = pos
+	return mi
+
+static func sphere(r: float, m: Material, pos := Vector3.ZERO, segs := 10) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = segs
+	s.rings = max(4, segs / 2)
+	mi.mesh = s
+	mi.material_override = m
+	mi.position = pos
+	return mi
+
+static func capsule(r: float, h: float, m: Material, pos := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = r
+	c.height = h
+	c.radial_segments = 8
+	c.rings = 3
+	mi.mesh = c
+	mi.material_override = m
+	mi.position = pos
+	return mi
+
+## A lumpy rock-like mesh: a low-poly sphere with noise displacement. Used for garbage mounds.
+static func lumpy(radius: float, height: float, seed: int, m: Material, rough := 0.35) -> MeshInstance3D:
+	var s := SphereMesh.new()
+	s.radius = radius
+	s.height = radius * 2.0
+	s.radial_segments = 20
+	s.rings = 10
+	var arrays := s.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n := FastNoiseLite.new()
+	n.seed = seed
+	n.frequency = 0.9 / radius
+	for i in verts.size():
+		var v := verts[i]
+		var k := 1.0 + n.get_noise_3dv(v) * rough
+		v *= k
+		v.y = v.y * (height / radius)
+		if v.y < 0.0:
+			v.y *= 0.05
+		verts[i] = v
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var st := SurfaceTool.new()
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	st.create_from(am, 0)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	return mi
+
+static func label(text: String, size := 64, color := Color("c8b890"), outline := 8) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.modulate = color
+	l.outline_size = outline
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.pixel_size = 0.005
+	return l
+
+## A warning sign board with text.
+static func sign_board(lines: String, w := 1.6, h := 0.9, bg := Color("b08a1c"), fg := Color("141410")) -> Node3D:
+	var n := Node3D.new()
+	n.add_child(box(Vector3(w, h, 0.04), mat(bg, 0.85, 0.2)))
+	var l := label(lines, 48, fg, 0)
+	l.position = Vector3(0, 0, 0.03)
+	l.width = w / l.pixel_size
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.double_sided = false
+	n.add_child(l)
+	var back := label(lines, 48, fg, 0)
+	back.position = Vector3(0, 0, -0.03)
+	back.rotation.y = PI
+	back.width = l.width
+	back.autowrap_mode = TextServer.AUTOWRAP_WORD
+	back.double_sided = false
+	n.add_child(back)
+	return n
+
+# ---------------- items ----------------
+static func item_mesh(id: String) -> Node3D:
+	var d: Dictionary = ItemDB.ITEMS[id]
+	var root := Node3D.new()
+	var c: Color = d["color"]
+	match d["shape"]:
+		"bag":
+			var m := lumpy(0.16, 0.14, id.hash(), mat(c, 0.95), 0.4)
+			m.position.y = 0.0
+			root.add_child(m)
+		"cylinder":
+			var cy := cyl(0.07, 0.07, 0.32, mat(c, 0.5, 0.5))
+			cy.rotation.z = PI / 2
+			root.add_child(cy)
+			var cap := cyl(0.05, 0.06, 0.05, mat(Color("333333")))
+			cap.rotation.z = PI / 2
+			cap.position.x = 0.18
+			root.add_child(cap)
+		"flat":
+			root.add_child(box(Vector3(0.28, 0.04, 0.2), glass(c, 0.9)))
+		"syringe":
+			var b := cyl(0.025, 0.025, 0.22, glass(c, 0.8, 0.2))
+			b.rotation.z = PI / 2
+			root.add_child(b)
+			var nd := cyl(0.004, 0.004, 0.12, mat(Color("cccccc"), 0.2, 0.9))
+			nd.rotation.z = PI / 2
+			nd.position.x = 0.17
+			root.add_child(nd)
+			root.add_child(box(Vector3(0.02, 0.07, 0.07), mat(Color("eeeeee")), Vector3(-0.12, 0, 0)))
+		"box":
+			root.add_child(box(Vector3(0.32, 0.2, 0.24), mat(c, 0.6, 0.35)))
+			root.add_child(box(Vector3(0.33, 0.03, 0.25), mat(Color("1a1a1a")), Vector3(0, 0.05, 0)))
+		"vial":
+			for i in 3:
+				root.add_child(cyl(0.03, 0.03, 0.14, glass(c, 0.7, 0.4), Vector3((i - 1) * 0.07, 0.07, 0)))
+		"jar":
+			root.add_child(cyl(0.1, 0.1, 0.24, glass(c, 0.7, 0.3), Vector3(0, 0.12, 0)))
+			root.add_child(cyl(0.105, 0.105, 0.03, mat(Color("444444"), 0.4, 0.7), Vector3(0, 0.255, 0)))
+			var thing := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.02
+			tm.outer_radius = 0.06
+			thing.mesh = tm
+			thing.material_override = mat(Color("c8b0a0"), 0.6)
+			thing.position.y = 0.12
+			thing.rotation = Vector3(0.7, 0.3, 1.1)
+			root.add_child(thing)
+		"paper":
+			var p := box(Vector3(0.21, 0.012, 0.28), mat(Color("ff9a9a") if d["rarity"] == "legendary" else c, 0.95))
+			root.add_child(p)
+			var stamp := box(Vector3(0.12, 0.002, 0.03), mat(Color("a02020")), Vector3(0, 0.008, -0.08))
+			root.add_child(stamp)
+			for i in 6:
+				root.add_child(box(Vector3(0.08 + randf() * 0.08, 0.002, 0.008), mat(Color("2a2a2a")), Vector3(-0.02, 0.008, -0.03 + i * 0.025)))
+		"cure":
+			root.add_child(box(Vector3(0.34, 0.08, 0.12), mat(Color("7a8288"), 0.3, 0.9)))
+			root.add_child(box(Vector3(0.06, 0.085, 0.125), mat(Color("20a060"), 0.5, 0.2, Color("20a060"), 1.0), Vector3(-0.12, 0, 0)))
+			var g := cyl(0.025, 0.025, 0.2, glass(Color("40ffb0"), 0.9, 3.0), Vector3(0, 0.06, 0))
+			g.rotation.z = PI / 2
+			root.add_child(g)
+			var n2 := cyl(0.004, 0.004, 0.1, mat(Color("dddddd"), 0.2, 1.0), Vector3(0.15, 0.06, 0))
+			n2.rotation.z = PI / 2
+			root.add_child(n2)
+			var light := OmniLight3D.new()
+			light.light_color = Color("40ffb0")
+			light.light_energy = 1.5
+			light.omni_range = 3.0
+			light.position.y = 0.15
+			root.add_child(light)
+	var s := 0.7 + minf(1.3, pow(float(d["weight"]), 1.0 / 3.0) * 0.45)
+	root.scale = Vector3.ONE * s
+	# rarity glow so rare finds read in the gloom
+	var ri := ItemDB.RARITY_ORDER.find(d["rarity"])
+	if ri >= 2:
+		var glow := OmniLight3D.new()
+		glow.light_color = ItemDB.RARITY_COLORS[d["rarity"]]
+		glow.light_energy = 0.6 + ri * 0.3
+		glow.omni_range = 1.5
+		glow.shadow_enabled = false
+		glow.position.y = 0.25
+		root.add_child(glow)
+	return root
+
+# ---------------- workers ----------------
+## Hazmat-suited humanoid. Returns pivots for procedural walk animation.
+static func worker(color: Color) -> Dictionary:
+	var root := Node3D.new()
+	var suit := mat(color, 0.85)
+	var dark := mat(Color("1a1a1a"), 0.7)
+	root.add_child(capsule(0.22, 0.95, suit, Vector3(0, 1.05, 0)))
+	root.add_child(sphere(0.17, suit, Vector3(0, 1.62, 0)))
+	root.add_child(box(Vector3(0.22, 0.1, 0.06), mat(Color("203028"), 0.1, 0.6, Color("0a3a1a"), 0.6), Vector3(0, 1.64, 0.15)))
+	var mask := cyl(0.05, 0.06, 0.08, dark, Vector3(0, 1.53, 0.17))
+	mask.rotation.x = PI / 2
+	root.add_child(mask)
+	var mk := func(x: float, y: float, r: float, h: float) -> Node3D:
+		var p := Node3D.new()
+		p.position = Vector3(x, y, 0)
+		p.add_child(capsule(r, h, suit, Vector3(0, -h / 2.0, 0)))
+		root.add_child(p)
+		return p
+	var arm_l: Node3D = mk.call(-0.3, 1.4, 0.07, 0.62)
+	var arm_r: Node3D = mk.call(0.3, 1.4, 0.07, 0.62)
+	var leg_l: Node3D = mk.call(-0.12, 0.8, 0.09, 0.78)
+	var leg_r: Node3D = mk.call(0.12, 0.8, 0.09, 0.78)
+	for l in [leg_l, leg_r]:
+		l.add_child(box(Vector3(0.16, 0.1, 0.26), dark, Vector3(0, -0.76, 0.04)))
+	var b := lumpy(0.22, 0.24, 5, bag(), 0.35)
+	b.position = Vector3(0, -0.75, 0.12)
+	arm_r.add_child(b)
+	b.visible = false
+	return {"root": root, "arm_l": arm_l, "arm_r": arm_r, "leg_l": leg_l, "leg_r": leg_r, "bag": b}

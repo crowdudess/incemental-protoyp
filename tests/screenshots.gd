@@ -1,0 +1,71 @@
+extends Node
+## Renders a set of in-game screenshots (needs a real renderer, e.g. xvfb + lavapipe).
+## Run: xvfb-run godot --path . res://tests/screenshots.tscn -- <out_dir>
+
+var main: Node
+
+func _ready() -> void:
+	Game.state = Game.fresh_state({})
+	Game.recompute_stats()
+	main = load("res://scenes/main.tscn").instantiate()
+	get_tree().root.add_child.call_deferred(main)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().current_scene = main
+	var out := "user://shots"
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out = args[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	await _shot(out + "/00_title.png", Vector3(0, 0.2, 15), 0.0, 0.0)
+	main.ui._start_game()
+	await _wait(1.0)
+	var p: Player = main.player
+	await _shot(out + "/01_spawn_grinder.png", Vector3(0, 0.2, 15), 0.0, -0.05)
+	await _shot(out + "/02_intake.png", Vector3(-1.2, 0.2, 6.0), 0.25, -0.35)
+	# a pile up close
+	var pile: GarbagePile
+	for pl in get_tree().get_nodes_in_group("piles"):
+		if pl.tier == 0 and pl.radius > 3.0:
+			pile = pl
+			break
+	var off := Vector3(pile.radius + 2.5, 0.2, 0)
+	await _shot(out + "/03_pile.png", pile.global_position + off, PI / 2, -0.25)
+	# inspect a rare find
+	p.global_position = Vector3(0, 0.2, 15)
+	p.inspect("specimen", -1)
+	await _shot(out + "/04_inspect.png", Vector3(-3, 0.2, 12), 0.6, -0.1, false)
+	main.ui._close_inspect()
+	# terminal
+	main.ui.open_terminal()
+	await _shot(out + "/05_terminal.png", Vector3(-4.5, 0.2, 11), 0.0, -0.1, false)
+	main.ui._close_all()
+	# late game: everything bought
+	Game.state["money"] = 1e12
+	for i in 60:
+		for u in UpgradeDB.UPGRADES:
+			Game.try_buy(u["id"])
+	for i in 40:
+		Game.state["storage"].append("gauze")
+	main.gate.open_gate(true)
+	await _wait(12.0)
+	await _shot(out + "/06_late_game.png", Vector3(9, 0.2, 16), 0.45, -0.12)
+	await _shot(out + "/07_restricted_gate.png", Vector3(4, 0.2, -38), 0.2, 0.02)
+	await _shot(out + "/08_restricted_cell.png", Vector3(-10, 0.2, -55), 2.6, -0.05)
+	get_tree().quit()
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+func _shot(path: String, pos: Vector3, yaw: float, pitch: float, move := true) -> void:
+	var p: Player = main.player
+	if move:
+		p.global_position = pos
+		p.rotation.y = yaw
+		p._pitch = pitch
+		p.head.rotation.x = pitch
+	for i in 30:
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(path)
+	print("saved ", path)
