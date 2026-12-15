@@ -50,7 +50,7 @@ var _last_pos := Vector3.ZERO
 var _repaths := 0
 
 func _go(pos: Vector3, node: Node = null) -> void:
-	_target_pos = Vector3(pos.x, 0, pos.z)
+	_target_pos = Vector3(pos.x, world.ground_y(Vector3(pos.x, pos.y + 3.0, pos.z)), pos.z)
 	_target_node = node
 	_state = "walk"
 	_path = PackedVector3Array()
@@ -72,10 +72,13 @@ func _walk(delta: float, spd: float) -> void:
 		_state = "arrived"
 		return
 	var to := goal - global_position
-	to.y = 0
-	var dir := to.normalized()
-	global_position += dir * minf(spd * delta, to.length())
-	global_position.y = 0.0
+	var flat_to := Vector3(to.x, 0, to.z)
+	var dist := flat_to.length()
+	var dir := flat_to.normalized()
+	var step := minf(spd * delta, dist)
+	global_position += dir * step
+	if dist > 0.001:
+		global_position.y += to.y * step / dist
 	if dir.length() > 0.1:
 		basis = basis.slerp(Basis.looking_at(-dir, Vector3.UP), minf(1.0, delta * 8.0))
 	_walk_t += delta * spd * 3.0

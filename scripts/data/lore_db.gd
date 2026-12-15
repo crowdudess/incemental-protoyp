@@ -25,5 +25,6 @@ const ENDING := [
 	"Somewhere, a board voted to destroy it.",
 	"Somewhere, a man named Elias hid it anyway.",
 	"And beneath the grinder's endless roar, you found it.",
+	"Above you, the chute still drips. Tonight, you climb it.",
 	"One man's garbage is another man's last hope.",
 ]

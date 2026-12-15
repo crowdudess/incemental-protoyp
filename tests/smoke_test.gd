@@ -33,9 +33,33 @@ func run() -> void:
 	var ui = main.ui
 	var player: Player = main.player
 	check(ui.is_modal(), "title card shown at start")
+	check(player.global_position.y > 20.0, "intro: player starts inside the chute (y=%.1f)" % player.global_position.y)
 	ui._start_game()
 	await frames(2)
 	check(not Game.paused_world, "world running after start")
+	var t0 := 0
+	while not Game.state["intro_done"] and t0 < 600:
+		await get_tree().physics_frame
+		t0 += 1
+	check(Game.state["intro_done"], "intro: survived the fall down the chute (landed at y=%.1f)" % player.global_position.y)
+	print("== the pit")
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var walkable := 0
+	var probes := 0
+	for x in range(-50, 51, 10):
+		for z in range(-40, 51, 10):
+			probes += 1
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 40, z), Vector3(x, -20, z), 1)
+			var hit: Dictionary = space.intersect_ray(q)
+			if not hit.is_empty() and hit["position"].y > -4.0:
+				walkable += 1
+	check(walkable == probes, "junk floor is solid everywhere (%d/%d probes)" % [walkable, probes])
+	check(main.get_node("BigProps").get_child_count() > 500, "big walkable props placed (%d nodes)" % main.get_node("BigProps").get_child_count())
+	var roof: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(20, 5, 0), Vector3(20, 60, 0), 1))
+	check(not roof.is_empty() and roof["position"].y > 25.0, "underground: there is a ceiling overhead")
+	player.global_position = Vector3(0, 0.5, 14)
+	player.velocity = Vector3.ZERO
+	await frames(5)
 	check(get_tree().get_nodes_in_group("piles").size() >= 20, "piles spawned (%d)" % get_tree().get_nodes_in_group("piles").size())
 
 	print("== scavenging")

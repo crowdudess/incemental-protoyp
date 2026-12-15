@@ -21,6 +21,29 @@ const WEIGHT := {
 	"box_flat": 8.0, "jug": 6.0,
 }
 
+# Big solid props you can climb on. Value = collision box size (origin at the base).
+const BIG := {
+	"fridge": Vector3(0.8, 1.8, 0.75), "washer": Vector3(0.7, 0.9, 0.7), "car": Vector3(1.9, 1.3, 4.2),
+	"bed": Vector3(1.0, 0.7, 2.1), "cabinet": Vector3(0.5, 1.3, 0.65), "vending": Vector3(1.0, 1.9, 0.85),
+	"server": Vector3(0.65, 2.0, 1.0), "mattress": Vector3(1.4, 0.25, 2.0), "tv": Vector3(0.6, 0.5, 0.55),
+	"crates": Vector3(1.2, 1.2, 1.2), "wheelchair": Vector3(0.65, 0.9, 0.9), "container": Vector3(2.4, 2.6, 6.0),
+}
+const BIG_WEIGHT := {
+	"fridge": 10.0, "washer": 10.0, "car": 4.0, "bed": 8.0, "cabinet": 10.0, "vending": 4.0,
+	"server": 6.0, "mattress": 10.0, "tv": 12.0, "crates": 12.0, "wheelchair": 6.0, "container": 1.5,
+}
+
+static func pick_big(rng: RandomNumberGenerator) -> String:
+	var total := 0.0
+	for k in BIG_WEIGHT:
+		total += BIG_WEIGHT[k]
+	var r := rng.randf() * total
+	for k in BIG_WEIGHT:
+		r -= BIG_WEIGHT[k]
+		if r <= 0.0:
+			return k
+	return "crates"
+
 static var _meshes := {}
 static var _material: StandardMaterial3D
 
@@ -103,10 +126,67 @@ static func mesh(kind: String) -> ArrayMesh:
 		"jug":
 			_add(st, _cyl(0.13, 0.13, 0.3, 8), Transform3D(Basis(), Vector3(0, 0.15, 0)), Color("c8ccc4"))
 			_add(st, _cyl(0.05, 0.07, 0.08, 6), Transform3D(Basis(), Vector3(0, 0.34, 0)), Color("2a6aa0"))
+		_:
+			_big(st, kind)
 	st.generate_normals()
 	var m := st.commit()
 	_meshes[kind] = m
 	return m
+
+static func _big(st: SurfaceTool, kind: String) -> void:
+	var sz: Vector3 = BIG[kind]
+	var I := Basis()
+	match kind:
+		"fridge":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("b8b8a8"))
+			_add(st, _box(Vector3(0.02, 0.6, 0.04)), Transform3D(I, Vector3(0.3, 1.2, 0.39)), Color("5a5a54"))
+			_add(st, _box(Vector3(0.78, 0.02, 0.02)), Transform3D(I, Vector3(0, 1.25, 0.38)), Color("6a6a60"))
+		"washer":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("c8c8c0"))
+			_add(st, _cyl(0.24, 0.24, 0.03, 12), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.45, 0.36)), Color("2a3a44"))
+		"car":
+			_add(st, _box(Vector3(1.9, 0.7, 4.2)), Transform3D(I, Vector3(0, 0.55, 0)), Color("5a2a22"))
+			_add(st, _box(Vector3(1.7, 0.55, 2.0)), Transform3D(I, Vector3(0, 1.1, -0.3)), Color("4a2420"))
+			_add(st, _box(Vector3(1.6, 0.4, 0.05)), Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 1.1, 0.75)), Color("101418"))
+			for x in [-0.9, 0.9]:
+				for z in [-1.3, 1.3]:
+					_add(st, _cyl(0.33, 0.33, 0.25, 10), Transform3D(Basis(Vector3.FORWARD, PI / 2), Vector3(x, 0.33, z)), Color("141414"))
+		"bed":
+			_add(st, _box(Vector3(1.0, 0.1, 2.1)), Transform3D(I, Vector3(0, 0.5, 0)), Color("8a9a9a"))
+			_add(st, _box(Vector3(0.95, 0.15, 2.0)), Transform3D(I, Vector3(0, 0.62, 0)), Color("7a6a5a"))
+			_add(st, _box(Vector3(1.0, 0.5, 0.05)), Transform3D(I, Vector3(0, 0.75, -1.03)), Color("8a9a9a"))
+			for x in [-0.45, 0.45]:
+				for z in [-0.95, 0.95]:
+					_add(st, _box(Vector3(0.05, 0.5, 0.05)), Transform3D(I, Vector3(x, 0.25, z)), Color("6a6e70"))
+		"cabinet":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("4a5a4a"))
+			for i in 3:
+				_add(st, _box(Vector3(0.4, 0.02, 0.02)), Transform3D(I, Vector3(0, 0.3 + i * 0.4, 0.33)), Color("2a2a26"))
+		"vending":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("8a1a1a"))
+			_add(st, _box(Vector3(0.6, 1.2, 0.02)), Transform3D(I, Vector3(-0.12, 1.15, 0.43)), Color("2a3a44"))
+		"server":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("1a1c1e"))
+			for i in 8:
+				_add(st, _box(Vector3(0.55, 0.05, 0.02)), Transform3D(I, Vector3(0, 0.3 + i * 0.2, 0.51)), Color("2a6a3a") if i % 3 == 0 else Color("3a3c3e"))
+		"mattress":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("9a8a6a"))
+			_add(st, _box(Vector3(0.6, 0.01, 0.5)), Transform3D(I, Vector3(0.2, 0.255, 0.3)), Color("5a3a24"))
+		"tv":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("3a3630"))
+			_add(st, _box(Vector3(0.48, 0.36, 0.02)), Transform3D(I, Vector3(0, 0.26, 0.28)), Color("0e1410"))
+		"crates":
+			_add(st, _box(Vector3(1.2, 0.6, 1.2)), Transform3D(I, Vector3(0, 0.3, 0)), Color("6a5030"))
+			_add(st, _box(Vector3(0.9, 0.6, 0.9)), Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.05, 0.9, 0)), Color("7a5e36"))
+		"wheelchair":
+			_add(st, _box(Vector3(0.5, 0.06, 0.5)), Transform3D(I, Vector3(0, 0.5, 0)), Color("2a2a2a"))
+			_add(st, _box(Vector3(0.5, 0.5, 0.05)), Transform3D(I, Vector3(0, 0.75, -0.25)), Color("2a2a2a"))
+			for x in [-0.3, 0.3]:
+				_add(st, _cyl(0.3, 0.3, 0.04, 12), Transform3D(Basis(Vector3.FORWARD, PI / 2), Vector3(x, 0.3, 0)), Color("6a6e70"))
+		"container":
+			_add(st, _box(sz), Transform3D(I, Vector3(0, sz.y / 2, 0)), Color("5a2a1a"))
+			for i in 10:
+				_add(st, _box(Vector3(2.45, 2.4, 0.06)), Transform3D(I, Vector3(0, 1.3, -2.8 + i * 0.62)), Color("4a2214"))
 
 static func _box(size: Vector3) -> BoxMesh:
 	var b := BoxMesh.new()

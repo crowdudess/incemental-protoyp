@@ -18,6 +18,7 @@ func _ready() -> void:
 		out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	await _shot(out + "/00_title.png", Vector3(0, 0.2, 15), 0.0, 0.0)
+	Game.state["intro_done"] = true
 	main.ui._start_game()
 	await _wait(1.0)
 	var p: Player = main.player
@@ -31,7 +32,10 @@ func _ready() -> void:
 			break
 	var off := Vector3(pile.radius + 2.5, 0.2, 0)
 	await _shot(out + "/03_pile.png", pile.global_position + off, PI / 2, -0.25)
-	await _shot(out + "/03b_landfill.png", Vector3(-20, 0.2, 30), -2.3, -0.08)
+	var w = get_tree().current_scene
+	await _shot(out + "/03b_landfill.png", Vector3(-22, w.height_at(-22, 26) + 0.3, 26), -2.3, -0.02)
+	await _shot(out + "/03d_chute.png", Vector3(6, w.height_at(6, 26) + 0.3, 26), 2.71, 0.45)
+	await _shot(out + "/03e_platform.png", Vector3(30, w.height_at(30, 30) + 0.3, 30), 0.85, -0.12)
 	await _shot(out + "/03c_test_subject.png", Vector3(-9.5, 0.2, 21.5), PI / 2, -0.15)
 	# inspect a rare find
 	p.global_position = Vector3(0, 0.2, 15)
@@ -52,8 +56,8 @@ func _ready() -> void:
 	main.gate.open_gate(true)
 	await _wait(12.0)
 	await _shot(out + "/06_late_game.png", Vector3(9, 0.2, 16), 0.45, -0.12)
-	await _shot(out + "/07_restricted_gate.png", Vector3(4, 0.2, -38), 0.2, 0.02)
-	await _shot(out + "/08_restricted_cell.png", Vector3(-10, 0.2, -55), 2.6, -0.05)
+	await _shot(out + "/07_restricted_gate.png", Vector3(0, 0.2, -36), 0.0, 0.02)
+	await _shot(out + "/08_restricted_cell.png", Vector3(-6, 0.3, -58), 2.6, -0.05)
 	get_tree().quit()
 
 func _wait(t: float) -> void:

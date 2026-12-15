@@ -57,6 +57,7 @@ func fresh_state(prestige: Dictionary) -> Dictionary:
 		"subjects_lost": 0,
 		"play_time": 0.0,
 		"events": 0,
+		"intro_done": false,
 		"prestige": p,
 	}
 

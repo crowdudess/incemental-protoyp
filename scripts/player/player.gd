@@ -41,6 +41,8 @@ func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = 1
+	floor_max_angle = deg_to_rad(52.0)
+	floor_snap_length = 0.45
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35
@@ -222,12 +224,25 @@ func _physics_process(delta: float) -> void:
 	head.position.y = 1.65 + sin(_bob_t * 2.0) * 0.035 * minf(1.0, hv / 4.0)
 	head.position.x = cos(_bob_t) * 0.025 * minf(1.0, hv / 4.0)
 	# keep inside the map
-	global_position.x = clampf(global_position.x, -68.0, 68.0)
-	global_position.z = clampf(global_position.z, -98.0, 58.0)
-	if global_position.y < -10.0:
-		global_position = Vector3(0, 2, 14)
+	global_position.x = clampf(global_position.x, -61.0, 61.0)
+	global_position.z = clampf(global_position.z, -97.0, 57.0)
+	if global_position.y < -12.0:
+		global_position = Vector3(0, 0.5, 14)
+		velocity = Vector3.ZERO
+	# the end of the intro fall
+	if not Game.state.get("intro_done", false) and is_on_floor() and get_parent().has_method("intro_landed"):
+		get_parent().intro_landed()
+
+## Camera shake (landing, chute impacts). Decays on its own.
+var _shake := 0.0
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
 
 func _process(delta: float) -> void:
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 1.5)
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.08
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.08
 	if Game.paused_world:
 		return
 	_animate_hands(delta)

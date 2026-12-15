@@ -112,6 +112,12 @@ static func concrete() -> StandardMaterial3D:
 static func junk() -> StandardMaterial3D:
 	return textured("junk", noise_tex("junk", 19, 0.035, [Color("141210"), Color("2a2418"), Color("3a3226"), Color("2e2a20"), Color("4a4232"), Color("22201a"), Color("5a5040"), Color("1c1a14")], 256, 3), 0.35, 0.92, 0.05, "junkn")
 
+static func rock() -> StandardMaterial3D:
+	return textured("rock", noise_tex("rock", 41, 0.03, [Color("141310"), Color("24221c"), Color("2e2b24"), Color("1c1a16"), Color("3a362c")]), 0.15, 0.95, 0.0, "rockn")
+
+static func terrain() -> StandardMaterial3D:
+	return textured("terrain", noise_tex("terrain", 43, 0.06, [Color("0e0d0a"), Color("1e1a14"), Color("2a241a"), Color("181612"), Color("3a3020"), Color("221e18")], 256, 3), 0.25, 0.95, 0.0, "terrn")
+
 static func bag() -> StandardMaterial3D:
 	return textured("bag", noise_tex("bag", 23, 0.06, [Color("121412"), Color("1e211e"), Color("2a2e2a"), Color("161816")]), 1.0, 0.35, 0.1)
 

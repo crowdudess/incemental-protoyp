@@ -3,18 +3,26 @@
 > *"One man's garbage is another man's last hope."*
 
 A first-person incremental horror simulator built in **Godot 4.3** (GDScript, Forward+).
-You dig through a contaminated medical landfill, feed the finds to a giant rusting grinder,
-and grow the operation into an automated waste-processing empire, all while looking for the
-one syringe that could end a worldwide infection.
+They threw you down **Disposal Chute 9** with the rest of the medical waste. You survived the
+fall. Now you live in **The Pit**, a pitch-dark underground dump lit by failing, flickering
+lamps. You dig through the junk, feed the finds to a giant rusting grinder, and grow the
+operation into an automated waste-processing empire, all while looking for the one syringe
+that could end a worldwide infection.
 
-This first version has **one playable zone**, Site 9. It is a single continuous map with four
-sections: Starting Area, Medical Waste Piles, Industrial Processing Area and the Restricted Cell.
+This first version has **one playable zone**, Site 9 (The Pit), a single enclosed cavern:
+- the landing mound under the chute, where new loads crash down
+- junk dunes with the waste piles
+- a steel **processing platform** in the middle with everything you need (grinder, storage,
+  terminal, generator, sorting table, test-subject cell, maintenance office)
+- a catwalk north through a concrete wall into the **Restricted Cell**
 
 | | |
 | --- | --- |
 | ![Spawn](docs/01_spawn_grinder.png) | ![Pile](docs/03_pile.png) |
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
+| ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
+| ![Restricted gate](docs/07_restricted_gate.png) | ![Restricted cell](docs/08_restricted_cell.png) |
 
 ---
 
@@ -74,8 +82,8 @@ runtime, so the repo is pure code.
   - **Sorters** work the sorting table.
   - **Mechanics** clear jams and restart the generators.
 - **Random events** happen every 1–2 minutes:
-  - a waste shipment truck
-  - an abandoned truck
+  - a waste load crashing down the chute (a fresh pile on the mound, all piles topped up)
+  - a wrecked truck dropped down the chute
   - a sealed rare crate
   - grinder breakdowns
   - power outages
@@ -104,6 +112,11 @@ runtime, so the repo is pure code.
     well and strengthen the cure signal, but they aren't the cure.
   - The only way to know is to test it on the subject. When the subject recovers, the ending
     plays.
+- **Everything is walkable**: the floor is a heightmap of compacted junk with a trimesh
+  collider, and more than 600 big props (wrecked cars, fridges, vending machines, hospital
+  beds, server racks, shipping containers, mattresses, stacked crates) are solid. Some lie
+  toppled and some are stacked, so you can climb over them. Piles have dome colliders you can
+  walk up.
 - **The landfill is made of objects**: every pile is a heap of hundreds of individual props,
   and the floor is carpeted with thousands more. The props are boxes, biohazard and bin bags,
   sharps bins, waste tubs, bottle crates, pallets, tires, gas cylinders, monitors, drums,
@@ -138,7 +151,7 @@ scripts/
   util/junk_kit.gd            # junk prop kit (one merged mesh per kind) + MultiMesh builder
   data/serum_db.gd            # what each syringe does to the test subject
   world/test_subject.gd       # observation cell, Subject 0417, injections and reactions
-  world/world.gd              # builds Site 9; navmesh; lights; rain; trucks; autosave
+  world/world.gd              # builds The Pit: cavern, junk terrain, chute, platform, props, lamps; navmesh; autosave
   world/garbage_pile.gd       # searchable piles (deplete and refill while playing)
   world/search_container.gd   # event containers (truck, crate, research container, package)
   world/loose_item.gd         # physical items (RigidBody3D)

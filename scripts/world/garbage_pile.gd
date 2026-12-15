@@ -74,11 +74,22 @@ func _build() -> void:
 	_body = StaticBody3D.new()
 	_body.collision_layer = 1
 	var cs := CollisionShape3D.new()
-	var shape := CylinderShape3D.new()
-	shape.radius = radius * 0.75
-	shape.height = radius * 0.5
+	# a walkable dome you can climb over (parabolic, a bit under the visible junk)
+	var shape := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	var dome_h := _heap_h * 0.75
+	for ring in 5:
+		var rr := radius * 0.92 * (1.0 - ring / 5.0)
+		var yy := dome_h * (1.0 - pow(rr / (radius * 0.92), 2.0))
+		for k in 12:
+			var ang := TAU * k / 12.0
+			pts.append(Vector3(cos(ang) * rr, yy, sin(ang) * rr))
+	pts.append(Vector3(0, dome_h, 0))
+	for k in 12:
+		var ang := TAU * k / 12.0
+		pts.append(Vector3(cos(ang) * radius * 0.92, -0.6, sin(ang) * radius * 0.92))
+	shape.points = pts
 	cs.shape = shape
-	cs.position.y = radius * 0.25
 	_body.add_child(cs)
 	add_child(_body)
 	_base_scale = _mound.scale

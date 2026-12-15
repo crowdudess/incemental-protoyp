@@ -55,13 +55,13 @@ func trigger(kind: String) -> void:
 	Game.state["events"] += 1
 	match kind:
 		"shipment":
-			Game.say("EVENT: A waste shipment is arriving at the east gate.", Color("e0c060"))
+			Game.say("EVENT: A waste load is rumbling down the chute. Stand clear of the mound.", Color("e0c060"))
 			world.run_truck()
 		"abandoned_truck":
 			var p: Vector3 = world.random_open_point()
 			var c := _container("truck", p, 6, 2.5, 0)
 			c.rotation.y = rng.randf() * TAU
-			Game.say("EVENT: An abandoned truck has been found in the landfill.", Color("e0c060"))
+			Game.say("EVENT: A wrecked truck came down the chute. It might hold something.", Color("e0c060"))
 			Sfx.play("clank_far", -6.0)
 		"rare_container":
 			_container("crate", world.random_open_point(), 1, 25.0, 0)
@@ -78,7 +78,7 @@ func trigger(kind: String) -> void:
 		"package":
 			var c := _container("package", world.package_point, 2, 4.0, 0)
 			c.guaranteed_note = Game.state["notes"].size() < LoreDB.NOTES.size()
-			Game.say("EVENT: A mysterious package was left at the site entrance.", Color("c0a0ff"))
+			Game.say("EVENT: A mysterious package was lowered onto the platform on a rope.", Color("c0a0ff"))
 			Sfx.play("creak", -4.0)
 		"surge":
 			Game.loot_boost = 2.5
@@ -88,7 +88,7 @@ func trigger(kind: String) -> void:
 			Game.say("EVENT: DISCOVERY SURGE. Rare finds are far more likely for 90 seconds.", Color("a060c8"))
 		"research":
 			_container("research", world.random_open_point(), 3, 3.0, 1)
-			Game.say("EVENT: An old research container has been uncovered by the rain.", Color("80c0ff"))
+			Game.say("EVENT: An old research container has been shaken loose from the junk.", Color("80c0ff"))
 			Sfx.play("clank_far", -4.0)
 
 func _container(kind: String, pos: Vector3, searches: int, luck: float, tier: int) -> SearchContainer:

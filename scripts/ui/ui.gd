@@ -696,7 +696,14 @@ func _build_title() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 40)
 	v.add_child(gap)
-	var cont := "CLICK TO CONTINUE YOUR SHIFT" if Game.state["play_time"] > 1.0 else "CLICK TO BEGIN YOUR FIRST SHIFT"
+	if not Game.state.get("intro_done", false):
+		var story := _label("They said you saw too much at Halvorsen Biomedical.\nThey put you in a bag with the rest of the medical waste\nand fed you down Disposal Chute 9.\n\nYou were not supposed to survive the fall.", 15, Color("b0a888"))
+		story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(story)
+		var gap2 := Control.new()
+		gap2.custom_minimum_size = Vector2(0, 20)
+		v.add_child(gap2)
+	var cont := "CLICK TO CONTINUE YOUR SHIFT" if Game.state["play_time"] > 1.0 else "CLICK TO FALL"
 	var c := _label(cont, 18, Color("e8d890"))
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(c)
