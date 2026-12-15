@@ -122,7 +122,7 @@ static func effect_text(id: String, l: int) -> String:
 		"regen": return "+%s refill rate" % _pct(l * 0.2)
 		"grindSpeed": return "+%s speed" % _pct(l * 0.12)
 		"blades": return "x%.2f value" % blade_mult(l)
-		"hopper": return "%d item capacity" % (6 + l * 3)
+		"hopper": return "%d item capacity" % (12 + l * 3)
 		"chambers": return "%d chamber(s)" % (1 + l)
 		"autoFeed": return "Installed" if l > 0 else "None"
 		"conveyor": return "+%s belt speed" % _pct(l * 0.15)
@@ -168,7 +168,7 @@ static func compute_stats(levels: Dictionary, prestige: Dictionary) -> Dictionar
 		"grind_speed": (1.0 + L.call("grindSpeed") * 0.12 + L.call("machinery") * 0.05) * ratio,
 		"value_mult": blade_mult(L.call("blades")) * (1.0 + L.call("sorting") * 0.06 + L.call("sorters") * 0.05)
 			* (1.0 + hope * 0.10) * pow(2.0, cures),
-		"input_cap": 6 + L.call("hopper") * 3,
+		"input_cap": 12 + L.call("hopper") * 3,
 		"chambers": 1 + L.call("chambers"),
 		"auto_feed": L.call("autoFeed") > 0,
 		"conveyor_speed": 1.0 + L.call("conveyor") * 0.15,

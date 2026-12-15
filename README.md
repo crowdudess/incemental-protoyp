@@ -10,6 +10,11 @@ one syringe that could end a worldwide infection.
 This first version has **one playable zone**, Site 9. It is a single continuous map with four
 sections: Starting Area, Medical Waste Piles, Industrial Processing Area and the Restricted Cell.
 
+| | |
+| --- | --- |
+| ![Spawn](docs/01_spawn_grinder.png) | ![Pile](docs/03_pile.png) |
+| ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
+
 ---
 
 ## Running it
