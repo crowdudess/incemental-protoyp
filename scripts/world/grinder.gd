@@ -31,6 +31,51 @@ func _ready() -> void:
 	_build()
 	Game.stats_changed.connect(_refresh_chambers)
 	_refresh_chambers()
+	_build_mouth()
+
+# ---- the mouth: physical items thrown / fired into the intake get ground up ----
+var _mouth: Area3D
+var _mouth_t := 0.0
+var _reject_t := 0.0
+
+func _build_mouth() -> void:
+	_mouth = Area3D.new()
+	_mouth.collision_layer = 0
+	_mouth.collision_mask = 4
+	_mouth.monitoring = true
+	_mouth.monitorable = false
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(3.0, 1.6, 2.5)
+	cs.shape = bs
+	cs.position = Vector3(0, 1.0, 1.75)
+	_mouth.add_child(cs)
+	add_child(_mouth)
+	_mouth.body_entered.connect(_swallow)
+
+func _swallow(body: Node) -> void:
+	if not (body is LooseItem) or body.is_queued_for_deletion() or body.has_meta("held"):
+		return
+	var id: String = body.item_id
+	if not Game.grindable(id):
+		if _reject_t <= 0.0:
+			_reject_t = 2.0
+			Game.say("The grinder spits out the %s. Keep it." % Game.item_name(id), Color("c0a060"))
+			Sfx.play_at("deny", global_position, -6.0)
+		body.linear_velocity = Vector3(randf_range(-1, 1), 4.5, 4.0)
+		return
+	if add_items([id], body.global_position) > 0:
+		body.remove_from_group("loose_items")
+		body.queue_free()
+
+func _check_mouth(delta: float) -> void:
+	_reject_t -= delta
+	_mouth_t -= delta
+	if _mouth_t > 0.0:
+		return
+	_mouth_t = 0.4
+	for b in _mouth.get_overlapping_bodies():
+		_swallow(b)
 
 func _build() -> void:
 	var rust := MF.rust()
@@ -254,6 +299,7 @@ func add_items(ids: Array, from := Vector3.INF) -> int:
 func _process(delta: float) -> void:
 	if Game.paused_world:
 		return
+	_check_mouth(delta)
 	_time += delta
 	var on := running()
 	var chambers: int = Game.stats["chambers"]

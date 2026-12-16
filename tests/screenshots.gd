@@ -24,15 +24,33 @@ func _ready() -> void:
 	var p: Player = main.player
 	await _shot(out + "/01_spawn_grinder.png", Vector3(0, 0.2, 15), 0.0, -0.05)
 	await _shot(out + "/02_intake.png", Vector3(-1.2, 0.2, 6.0), 0.25, -0.35)
-	# a pile up close
-	var pile: GarbagePile
-	for pl in get_tree().get_nodes_in_group("piles"):
-		if pl.tier == 0 and pl.radius > 3.0:
-			pile = pl
-			break
-	var off := Vector3(pile.radius + 2.5, 0.2, 0)
-	await _shot(out + "/03_pile.png", pile.global_position + off, PI / 2, -0.25)
 	var w = get_tree().current_scene
+	# the floor is nothing but objects: up close, then a mountain of them
+	await _shot(out + "/03_pile.png", Vector3(24, w.height_at(24, 28) + 0.2, 28), 0.3, -0.55)
+	var f: JunkField = w.field
+	var peak := 0
+	for c in f.cnt.size():
+		var z := JunkField.Z0 + c / JunkField.W
+		if z > w.RESTRICT_Z + 10 and f.cnt[c] > f.cnt[peak]:
+			peak = c
+	var pk := Vector3(JunkField.X0 + peak % JunkField.W, f.surface_of(peak), JunkField.Z0 + peak / JunkField.W)
+	var from := pk + (Vector3(0, 0, 15) - pk).normalized() * 22.0
+	from.y = w.height_at(from.x, from.z) + 0.3
+	var dir := pk - from
+	await _shot(out + "/03f_mountain.png", from, atan2(-dir.x, -dir.z), atan2(dir.y + 4.0, Vector2(dir.x, dir.z).length()))
+	# grabbing an organ out of the junk
+	p.global_position = Vector3(-24, w.height_at(-24, 24) + 0.3, 24)
+	p.rotation.y = 0.6
+	p._pitch = -0.2
+	p.head.rotation.x = -0.2
+	await get_tree().physics_frame
+	var heart := LooseItem.spawn(w, "heart", p.camera.global_position - p.camera.global_transform.basis.z * 1.4)
+	await get_tree().physics_frame
+	p.grab(heart)
+	for i in 40:
+		await get_tree().physics_frame
+	await _shot(out + "/03g_grab.png", p.global_position, 0.6, -0.2, false)
+	p.release_held(Vector3.ZERO)
 	await _shot(out + "/03b_landfill.png", Vector3(-22, w.height_at(-22, 26) + 0.3, 26), -2.3, -0.02)
 	await _shot(out + "/03d_chute.png", Vector3(6, w.height_at(6, 26) + 0.3, 26), 2.71, 0.45)
 	await _shot(out + "/03e_platform.png", Vector3(30, w.height_at(30, 30) + 0.3, 30), 0.85, -0.12)

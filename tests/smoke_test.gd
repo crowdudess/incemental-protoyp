@@ -49,7 +49,7 @@ func run() -> void:
 	for x in range(-50, 51, 10):
 		for z in range(-40, 51, 10):
 			probes += 1
-			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 40, z), Vector3(x, -20, z), 1)
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 29, z), Vector3(x, -35, z), 1)
 			var hit: Dictionary = space.intersect_ray(q)
 			if not hit.is_empty() and hit["position"].y > -4.0:
 				walkable += 1
@@ -60,22 +60,63 @@ func run() -> void:
 	player.global_position = Vector3(0, 0.5, 14)
 	player.velocity = Vector3.ZERO
 	await frames(5)
-	check(get_tree().get_nodes_in_group("piles").size() >= 20, "piles spawned (%d)" % get_tree().get_nodes_in_group("piles").size())
+	var field: JunkField = main.field
+	var hi := -99.0
+	var lo := 99.0
+	for c in field.cnt.size():
+		hi = maxf(hi, field.surface_of(c))
+		lo = minf(lo, field.surface_of(c))
+	check(hi > 12.0, "mountains of objects rise high (peak y=%.1f)" % hi)
+	check(field.cnt[field.col_at(20, 20)] > 40, "the floor is objects stacked %d layers deep" % field.cnt[field.col_at(20, 20)])
 
-	print("== scavenging")
-	var pile: GarbagePile = null
-	for p in get_tree().get_nodes_in_group("piles"):
-		if p.tier == 0:
-			pile = p
+	print("== digging the object floor")
+	var dig := Vector3(24, 0, 28)
+	for t in 40:
+		var cc := field.col_at(dig.x, dig.z)
+		if field.can_dig(cc) == "":
 			break
-	player.global_position = pile.global_position + Vector3(pile.radius + 1.0, 0.2, 0)
+		dig.x += 1.0
+	var col := field.col_at(dig.x, dig.z)
+	var h0 := field.surface_of(col)
+	player.global_position = Vector3(dig.x + 1.5, h0 + 0.5, dig.z)
+	player._ray_hit_point = Vector3(dig.x, h0, dig.z)
+	var pile := Node3D.new()
+	add_child(pile)
+	pile.global_position = Vector3(dig.x, h0, dig.z)
 	var before := get_tree().get_nodes_in_group("loose_items").size()
 	for i in 6:
-		pile.interact(player)
+		field.interact(player)
 	await frames(5)
 	var after := get_tree().get_nodes_in_group("loose_items").size()
-	check(after >= before + 6, "searching spawns physical items (%d -> %d)" % [before, after])
+	check(after >= before + 6, "digging pops out physical items (%d -> %d)" % [before, after])
 	check(Game.state["searches"] == 6, "search counter")
+	check(field.surface_of(col) < h0 - 2.9, "the stack dropped as you dug (%.1f -> %.1f)" % [h0, field.surface_of(col)])
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var ray: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(dig.x, 30, dig.z), Vector3(dig.x, -35, dig.z), 1))
+	check(not ray.is_empty() and absf(ray["position"].y - field.surface_of(col)) < 0.4, "collision follows the dug surface")
+	# depth makes finds better, organs come out of organ objects
+	var organs := 0
+	var tried := 0
+	for c in range(col, col + 400):
+		if field.can_dig(c) == "" and field._kind_at(c) in JunkKit.ORGANS:
+			tried += 1
+			if ItemDB.ITEMS[field._roll(c, false)]["cat"] == "Organs":
+				organs += 1
+	check(tried > 0 and organs >= tried * 0.8, "organ objects yield organs (%d/%d)" % [organs, tried])
+	field.orig[col] += 60
+	var luck_deep := 0.0
+	var luck_top := 0.0
+	for t in 3000:
+		luck_deep += ItemDB.rarity_index(field._roll(col, false))
+	field.orig[col] -= 60
+	for t in 3000:
+		luck_top += ItemDB.rarity_index(field._roll(col, false))
+	check(luck_deep > luck_top, "deeper digging finds rarer things (%.2f vs %.2f avg rarity)" % [luck_deep / 3000.0, luck_top / 3000.0])
+	var mound_c := field.col_at(main.CHUTE.x, main.CHUTE.z - 4.0)
+	var mound0 := field.cnt[mound_c]
+	field.pile_on(Vector3(main.CHUTE.x, 0, main.CHUTE.z - 4.0), 9.0, 6)
+	check(field.cnt[mound_c] == mound0 + 6, "chute loads heap new layers on the mound")
 	var picked := 0
 	for li in get_tree().get_nodes_in_group("loose_items").duplicate():
 		if li.global_position.distance_to(pile.global_position) < 8.0 and Game.can_carry(li.item_id):
@@ -95,6 +136,51 @@ func run() -> void:
 	await secs(12.0)
 	check(Game.state["money"] > 0.0, "grinder produced money: %s" % Game.money_str(Game.state["money"]))
 	check(Game.state["processed"] > 0, "processed %d items" % Game.state["processed"])
+
+	print("== hands: grab and throw into the grinder")
+	var gr: Grinder = main.grinder
+	player.global_position = Vector3(0, 0.2, 6.5)
+	player.rotation.y = 0.0
+	player._pitch = 0.1
+	player.head.rotation.x = 0.1
+	await get_tree().physics_frame
+	var meat := LooseItem.spawn(main, "kidney", player.global_position + Vector3(0.3, 1.0, -1.0))
+	await frames(3)
+	player.grab(meat)
+	for t in 30:
+		await get_tree().physics_frame
+	check(player.held() == meat and meat.global_position.distance_to(player.camera.global_position) < 2.5, "grabbed item floats in your hands")
+	player.throw_held()
+	for t in 150:
+		await get_tree().physics_frame
+		if not is_instance_valid(meat):
+			break
+	check(not is_instance_valid(meat), "thrown kidney landed in the grinder mouth and was swallowed")
+	var syr := LooseItem.spawn(main, "serum_amber", Vector3(0, 2.0, 1.8))
+	for t in 60:
+		await get_tree().physics_frame
+	check(is_instance_valid(syr), "grinder spits out untested serums")
+	if is_instance_valid(syr):
+		syr.queue_free()
+	print("== suction pack")
+	Game.state["upgrades"]["magnet"] = 4
+	Game.recompute_stats()
+	Game.state["inventory"] = []
+	var bits: Array = []
+	for t in 4:
+		bits.append(LooseItem.spawn(main, "gauze", player.camera.global_position - player.camera.global_transform.basis.z * (2.0 + t * 0.6) + Vector3(0, -0.2, 0)))
+	Input.action_press("suck")
+	for t in 90:
+		await get_tree().process_frame
+	Input.action_release("suck")
+	check(Game.state["inventory"].size() >= 3, "suction pulled %d items into the tank" % Game.state["inventory"].size())
+	player.rotation.y = 0.0
+	var n0: int = Game.state["inventory"].size()
+	player.fire_from_tank()
+	check(Game.state["inventory"].size() == n0 - 1, "Q fires items out of the tank")
+	Game.state["inventory"] = []
+	Game.state["upgrades"]["magnet"] = 0
+	Game.recompute_stats()
 
 	print("== upgrades")
 	Game.state["money"] = 1e12

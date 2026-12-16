@@ -182,7 +182,7 @@ func _build_hud() -> void:
 	_power_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_root.add_child(_power_warn)
 	# key hints
-	var hint := _label("WASD move  SHIFT sprint  E interact  TAB inventory  F flashlight  ESC menu", 12, Color(0.6, 0.58, 0.5, 0.6))
+	var hint := _label("WASD move  SHIFT sprint  E use/dig/bag  LMB grab/throw  RMB suck  Q fire tank  TAB inventory  F flashlight  ESC menu", 12, Color(0.6, 0.58, 0.5, 0.6))
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position = Vector2(16, -28)
 	_root.add_child(hint)

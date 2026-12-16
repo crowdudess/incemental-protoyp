@@ -48,6 +48,8 @@ var _path_i := 0
 var _stuck_t := 0.0
 var _last_pos := Vector3.ZERO
 var _repaths := 0
+var _ground_t := 0.0
+var _ground_y := 0.0
 
 func _go(pos: Vector3, node: Node = null) -> void:
 	_target_pos = Vector3(pos.x, world.ground_y(Vector3(pos.x, pos.y + 3.0, pos.z)), pos.z)
@@ -79,6 +81,11 @@ func _walk(delta: float, spd: float) -> void:
 	global_position += dir * step
 	if dist > 0.001:
 		global_position.y += to.y * step / dist
+	_ground_t -= delta
+	if _ground_t <= 0.0:
+		_ground_t = 0.2
+		_ground_y = world.ground_y(global_position + Vector3(0, 1.0, 0))
+	global_position.y = lerpf(global_position.y, _ground_y, minf(1.0, delta * 8.0))
 	if dir.length() > 0.1:
 		basis = basis.slerp(Basis.looking_at(-dir, Vector3.UP), minf(1.0, delta * 8.0))
 	_walk_t += delta * spd * 3.0
@@ -117,12 +124,15 @@ func _collector(delta: float) -> void:
 			_timer -= delta
 			if _timer > 0.0:
 				return
-			var pile: GarbagePile = world.pick_pile_for_worker(global_position)
+			var pile: GarbagePile = world.pick_pile_for_worker(global_position) if randf() < 0.35 else null
 			if pile == null:
-				_timer = 2.0
-				return
-			var edge := pile.global_position + (global_position - pile.global_position).normalized() * (pile.radius * 0.8 + 0.6)
-			_go(edge, pile)
+				# dig straight into the junk floor somewhere out in the pit
+				var spot: Vector3 = world.random_open_point()
+				set_meta("dig_pos", spot)
+				_go(spot, world.field)
+			else:
+				var edge := pile.global_position + (global_position - pile.global_position).normalized() * (pile.radius * 0.8 + 0.6)
+				_go(edge, pile)
 			_state = "walk"
 			set_meta("job", "pile")
 		"arrived":
@@ -137,14 +147,22 @@ func _collector(delta: float) -> void:
 			if _timer > 0.0:
 				return
 			var pile = _target_node
-			if pile and is_instance_valid(pile) and pile.contents >= 1.0:
+			var digging: bool = pile is JunkField
+			if digging:
+				var got: Array = pile.worker_dig(global_position)
+				if got.is_empty():
+					pile = null
+				for id in got:
+					carried.append(id)
+				Sfx.play_at("rustle", global_position, -10.0)
+			elif pile and is_instance_valid(pile) and pile.contents >= 1.0:
 				for id in pile.worker_search():
 					carried.append(id)
 				Sfx.play_at("rustle", global_position, -10.0)
 			var w := 0.0
 			for id in carried:
 				w += float(ItemDB.ITEMS[id]["weight"])
-			if w < Game.stats["worker_carry"] and pile and is_instance_valid(pile) and pile.contents >= 1.0:
+			if w < Game.stats["worker_carry"] and pile and is_instance_valid(pile) and (digging or pile.contents >= 1.0):
 				_timer = 2.2
 				return
 			_anim_work = false

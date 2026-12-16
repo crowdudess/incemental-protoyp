@@ -43,9 +43,7 @@ var nav: NavigationRegion3D
 var _nav_dirty := false
 var _nav_t := 0.0
 var _noise := FastNoiseLite.new()
-var _hx := 0
-var _hz := 0
-var _heights := PackedFloat32Array()
+var field: JunkField
 var _chute_light: SpotLight3D
 
 func _ready() -> void:
@@ -126,10 +124,18 @@ func _setup_input() -> void:
 		var mb := InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("click", mb)
-	# left mouse also interacts
-	var mi := InputEventMouseButton.new()
-	mi.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("interact", mi)
+	# left mouse: grab / throw (and use things); right mouse: suction; Q: fire the tank
+	for pair in [["grab", MOUSE_BUTTON_LEFT], ["suck", MOUSE_BUTTON_RIGHT]]:
+		if not InputMap.has_action(pair[0]):
+			InputMap.add_action(pair[0])
+			var ev := InputEventMouseButton.new()
+			ev.button_index = pair[1]
+			InputMap.action_add_event(pair[0], ev)
+	if not InputMap.has_action("shoot"):
+		InputMap.add_action("shoot")
+		var q := InputEventKey.new()
+		q.physical_keycode = KEY_Q
+		InputMap.action_add_event("shoot", q)
 
 # ---------------- environment ----------------
 func _build_environment() -> void:
@@ -167,7 +173,10 @@ func _platform_dist(x: float, z: float) -> float:
 	return Vector2(dx, dz).length()
 
 func _raw_height(x: float, z: float) -> float:
-	var h := MARGIN_Y + 0.4 + _noise.get_noise_2d(x, z) * 3.2 + _noise.get_noise_2d(x * 3.1 + 100, z * 3.1) * 0.6
+	var h := MARGIN_Y + 1.0 + _noise.get_noise_2d(x, z) * 3.5 + _noise.get_noise_2d(x * 3.1 + 100, z * 3.1) * 0.8
+	# mountains of stacked objects
+	var m := _noise.get_noise_2d(x * 0.55 + 300.0, z * 0.55 - 200.0)
+	h += pow(maxf(0.0, m + 0.08), 1.25) * 34.0
 	# junk slopes up toward the cave walls
 	var edge := minf(minf(CAVE_X - absf(x), z - CAVE_Z_MIN), CAVE_Z_MAX - z)
 	h += clampf((18.0 - edge) / 18.0, 0.0, 1.0) * 7.0
@@ -180,59 +189,27 @@ func _raw_height(x: float, z: float) -> float:
 	# under the catwalk and at the restricted landing
 	if absf(x) < CATWALK_HALF + 3.0 and z < PLATFORM.position.y and z > -56.0:
 		h = minf(h, -2.6)
+	# keep the restricted wall unclimbable
+	h = minf(h, lerpf(2.0, 99.0, smoothstep(6.0, 16.0, absf(z - RESTRICT_Z))))
+	h = minf(h, CEILING - 7.0)
 	var rl := Vector2(x, z + 64.0).length()
 	h = lerpf(MARGIN_Y, h, smoothstep(5.0, 11.0, rl)) if z < -54.0 and absf(x) < 14.0 else h
 	return h
 
 func height_at(x: float, z: float) -> float:
-	var fx := clampf((x + CAVE_X) / GRID, 0.0, _hx - 1.001)
-	var fz := clampf((z - CAVE_Z_MIN) / GRID, 0.0, _hz - 1.001)
-	var ix := int(fx)
-	var iz := int(fz)
-	var tx := fx - ix
-	var tz := fz - iz
-	var a := _heights[iz * _hx + ix]
-	var b := _heights[iz * _hx + ix + 1]
-	var c := _heights[(iz + 1) * _hx + ix]
-	var d := _heights[(iz + 1) * _hx + ix + 1]
-	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), tz)
+	return field.surface_at(x, z)
 
+## The floor: nothing but stacked objects, dozens of layers deep (see JunkField).
 func _build_terrain() -> void:
 	_noise.seed = 77
 	_noise.frequency = 0.035
 	_noise.fractal_octaves = 4
-	_hx = int(CAVE_X * 2.0 / GRID) + 1
-	_hz = int((CAVE_Z_MAX - CAVE_Z_MIN) / GRID) + 1
-	_heights.resize(_hx * _hz)
-	for iz in _hz:
-		for ix in _hx:
-			_heights[iz * _hx + ix] = _raw_height(-CAVE_X + ix * GRID, CAVE_Z_MIN + iz * GRID)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var faces := PackedVector3Array()
-	for iz in _hz - 1:
-		for ix in _hx - 1:
-			var x0 := -CAVE_X + ix * GRID
-			var z0 := CAVE_Z_MIN + iz * GRID
-			var p00 := Vector3(x0, _heights[iz * _hx + ix], z0)
-			var p10 := Vector3(x0 + GRID, _heights[iz * _hx + ix + 1], z0)
-			var p01 := Vector3(x0, _heights[(iz + 1) * _hx + ix], z0 + GRID)
-			var p11 := Vector3(x0 + GRID, _heights[(iz + 1) * _hx + ix + 1], z0 + GRID)
-			for v in [p00, p10, p11, p00, p11, p01]:
-				st.add_vertex(v)
-				faces.append(v)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = MF.terrain()
-	add_child(mi)
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	cs.shape = shape
-	body.add_child(cs)
-	add_child(body)
+	field = JunkField.new()
+	field.name = "JunkField"
+	field.world = self
+	field.restrict_z = RESTRICT_Z
+	add_child(field)
+	field.build(_raw_height)
 
 # ---------------- the cavern ----------------
 func _wall(size: Vector3, pos: Vector3, m: Material) -> void:
@@ -526,7 +503,7 @@ func _build_piles() -> void:
 	var tries := 0
 	var r := RandomNumberGenerator.new()
 	r.seed = 4242
-	while placed < 16 and tries < 800:
+	while placed < 0 and tries < 800:
 		tries += 1
 		var pos := Vector3(r.randf_range(-52, 52), 0, r.randf_range(RESTRICT_Z + 8, CAVE_Z_MAX - 10))
 		if not _in_open(pos, 2.0) or _too_close(pos, 5.0):
@@ -547,13 +524,14 @@ func _build_piles() -> void:
 
 func _build_restricted_area() -> void:
 	# concrete wall across the cavern; the catwalk passes through the gate
-	var wall_h := 16.0
+	var bottom := JunkField.BASE - 1.0
+	var wall_h := CEILING - bottom
 	var half := 4.0
 	var side_w := CAVE_X - half
-	_wall(Vector3(side_w, wall_h, 1.2), Vector3(-(half + side_w / 2.0), wall_h / 2.0 - 6.0, RESTRICT_Z), MF.concrete())
-	_wall(Vector3(side_w, wall_h, 1.2), Vector3(half + side_w / 2.0, wall_h / 2.0 - 6.0, RESTRICT_Z), MF.concrete())
-	_wall(Vector3(half * 2.0, 6.0, 1.2), Vector3(0, -3.1, RESTRICT_Z), MF.concrete())          # under the catwalk
-	_wall(Vector3(half * 2.0, 6.0, 1.2), Vector3(0, 7.0, RESTRICT_Z), MF.concrete())           # lintel
+	_wall(Vector3(side_w, wall_h, 1.2), Vector3(-(half + side_w / 2.0), bottom + wall_h / 2.0, RESTRICT_Z), MF.concrete())
+	_wall(Vector3(side_w, wall_h, 1.2), Vector3(half + side_w / 2.0, bottom + wall_h / 2.0, RESTRICT_Z), MF.concrete())
+	_wall(Vector3(half * 2.0, -0.3 - bottom, 1.2), Vector3(0, (bottom - 0.3) / 2.0, RESTRICT_Z), MF.concrete())   # under the catwalk
+	_wall(Vector3(half * 2.0, CEILING - 4.5, 1.2), Vector3(0, (CEILING + 4.5) / 2.0, RESTRICT_Z), MF.concrete())  # above the gate
 	for i in 5:
 		var s := MF.sign_board("WARNING\nLEVEL 4 BIOHAZARD\nRESPIRATOR REQUIRED", 1.8, 1.0, Color("8a1a14"), Color("e8d8b0"))
 		s.position = Vector3(-48 + i * 24, 3.5, RESTRICT_Z + 0.65)
@@ -718,17 +696,18 @@ func _build_big_props() -> void:
 		var kind := JunkKit.pick_big(r)
 		var sz: Vector3 = JunkKit.BIG[kind]
 		var y := height_at(p.x, p.z) - 0.25
+		field.lock_area(p.x, p.z, maxf(sz.x, sz.z) * 0.5)
 		var basis := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.18, 0.18)) * Basis(Vector3.FORWARD, r.randf_range(-0.18, 0.18))
-		if kind in ["fridge", "cabinet", "vending", "server"] and r.randf() < 0.5:
+		if kind in ["organ_fridge", "cabinet", "pharmacy", "ventilator", "iv_stand"] and r.randf() < 0.5:
 			basis = basis * Basis(Vector3.FORWARD, PI / 2)  # toppled over
 		var xf := Transform3D(basis, Vector3(p.x, y, p.z))
 		_add_big(kind, xf, entries, shapes, holder, r)
 		count += 1
 		# stack something on top now and then
-		if r.randf() < 0.22 and kind not in ["container", "car"]:
+		if r.randf() < 0.22 and kind not in ["morgue", "ambulance", "iv_stand", "xray"]:
 			var top := JunkKit.pick_big(r)
-			if top in ["container", "car", "vending", "server"]:
-				top = "tv"
+			if top in ["morgue", "ambulance", "pharmacy", "ventilator", "iv_stand", "organ_fridge"]:
+				top = "body_bag"
 			var top_y := (xf * Vector3(0, sz.y, 0)).y if absf(basis.y.y) > 0.9 else y + sz.x * 0.5
 			var xf2 := Transform3D(Basis(Vector3.UP, r.randf() * TAU), Vector3(p.x + r.randf_range(-0.2, 0.2), top_y, p.z + r.randf_range(-0.2, 0.2)))
 			_add_big(top, xf2, entries, shapes, holder, r)
@@ -760,36 +739,6 @@ func _add_big(kind: String, xf: Transform3D, entries: Array, shapes: Dictionary,
 func _build_junk_field() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 31337
-	var n := FastNoiseLite.new()
-	n.seed = 5
-	n.frequency = 0.04
-	var entries: Array = []
-	for i in 34000:
-		var p := Vector3(r.randf_range(-CAVE_X + 1, CAVE_X - 1), 0, r.randf_range(CAVE_Z_MIN + 1, CAVE_Z_MAX - 1))
-		if absf(p.z - RESTRICT_Z) < 1.5:
-			continue
-		var density := n.get_noise_2d(p.x, p.z) * 0.5 + 0.6
-		if r.randf() > density * density * 1.6 + 0.1:
-			continue
-		if _platform_dist(p.x, p.z) < 0.6:
-			continue
-		var kind := JunkKit.pick_kind(r)
-		var basis := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.35, 0.35))
-		if kind in ["cylinder", "drum", "jug"] and r.randf() < 0.7:
-			basis = basis * Basis(Vector3.FORWARD, PI / 2)
-		var y := height_at(p.x, p.z) - 0.18
-		if density > 0.75 and r.randf() < 0.3:
-			y += r.randf_range(0.1, 0.3)
-		var shade := r.randf_range(0.45, 0.9)
-		entries.append([kind, Transform3D(basis.scaled(Vector3.ONE * r.randf_range(0.8, 1.2)), Vector3(p.x, y, p.z)), Color(shade, shade, shade)])
-	var field := Node3D.new()
-	field.name = "JunkField"
-	add_child(field)
-	var built := JunkKit.build(entries, false)
-	for kind in built:
-		var mmi: MultiMeshInstance3D = built[kind]["node"]
-		mmi.visibility_range_end = 90.0
-		field.add_child(mmi)
 	# scattered loose finds to reward exploring
 	for i in 18:
 		var p := Vector3(r.randf_range(-50, 50), 0, r.randf_range(RESTRICT_Z + 6, CAVE_Z_MAX - 8))
@@ -861,7 +810,7 @@ func _build_navigation() -> void:
 	nm.agent_max_climb = 0.25
 	nm.cell_size = 0.3
 	nm.cell_height = 0.25
-	nm.filter_baking_aabb = AABB(Vector3(-64, -4, -100), Vector3(128, 18, 160))
+	nm.filter_baking_aabb = AABB(Vector3(-64, -32, -100), Vector3(128, 60, 160))
 	nav.navigation_mesh = nm
 	add_child(nav)
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, 0.3)
@@ -911,7 +860,7 @@ func pick_pile_for_worker(from: Vector3) -> GarbagePile:
 ## Ground height under a point, including platform, catwalk, props and piles (raycast).
 func ground_y(p: Vector3) -> float:
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.2, 0), p + Vector3(0, -8, 0), 1)
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.2, 0), p + Vector3(0, -12, 0), 1)
 	var hit := space.intersect_ray(q)
 	return hit["position"].y if hit else height_at(p.x, p.z)
 
@@ -995,7 +944,7 @@ func _drop_junk(n: int, loud := true) -> void:
 		rb.collision_mask = 1
 		var mi := MeshInstance3D.new()
 		mi.mesh = JunkKit.mesh(kind)
-		mi.material_override = JunkKit.material()
+		mi.material_override = JunkKit.material_for(kind)
 		rb.add_child(mi)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -1031,7 +980,8 @@ func run_truck() -> void:
 		add_child(p)
 		p.scale = Vector3(1, 0.01, 1)
 		create_tween().tween_property(p, "scale", Vector3.ONE, 1.2)
+		field.pile_on(Vector3(CHUTE.x, 0, CHUTE.z - 4.0), 9.0, 6)
 		for pile in get_tree().get_nodes_in_group("piles"):
 			if not pile.temporary:
 				pile.refill(0.5)
-		Game.say("A fresh load crashed down the chute. All piles topped up.", Color("e0c060")))
+		Game.say("A fresh load crashed down the chute. The mound is piled high again.", Color("e0c060")))

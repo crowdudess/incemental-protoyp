@@ -36,6 +36,11 @@ var _carts: Array = []           # index = gear tier (3..5)
 var _cart_fill: MeshInstance3D
 var _ray_hit_point := Vector3.ZERO
 var _block := 0.0
+var _held: LooseItem = null      # item carried in your hands (Lost-Bitcoin style)
+var _grab_used := false
+var _suck_t := 0.0
+var _shoot_t := 0.0
+var _suck_snd := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -211,6 +216,7 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("jump") and not frozen():
 		velocity.y = JUMP
 	move_and_slide()
+	_carry_held(delta)
 	# footsteps & head bob
 	var hv := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and hv > 0.5:
@@ -254,8 +260,9 @@ func _process(delta: float) -> void:
 		ui.set_prompt("")
 		return
 	_update_target()
+	_handle_grab()
 	_update_interaction(delta)
-	_magnet(delta)
+	_suction(delta)
 
 # ---------------- interaction ----------------
 func _update_target() -> void:
@@ -263,7 +270,7 @@ func _update_target() -> void:
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * REACH
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 4)
-	q.exclude = [get_rid()]
+	q.exclude = [get_rid()] if held() == null else [get_rid(), held().get_rid()]
 	q.collide_with_areas = true
 	var hit := space.intersect_ray(q)
 	var t: Node = null
@@ -288,7 +295,8 @@ func _update_interaction(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
 		_cancel_hold()
 		return
-	if Input.is_action_just_pressed("interact"):
+	var use_pressed := Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("grab") and not _grab_used)
+	if use_pressed:
 		var need: float = _target.interact_hold_time(self)
 		if need == 0.0:
 			_target.interact(self)
@@ -297,7 +305,7 @@ func _update_interaction(delta: float) -> void:
 			_hold_need = need
 			_hold_t = 0.0
 	if _holding:
-		if not Input.is_action_pressed("interact"):
+		if not (Input.is_action_pressed("interact") or (Input.is_action_pressed("grab") and _held == null)):
 			_cancel_hold()
 			return
 		_hold_t += delta
@@ -320,18 +328,126 @@ func _cancel_hold() -> void:
 	if ui:
 		ui.set_hold(-1.0)
 
-func _magnet(delta: float) -> void:
-	var r: float = Game.stats["magnet"]
-	if r <= 0.0:
+# ---------------- hands: grab, carry, throw ----------------
+const HOLD_DIST := 1.5
+
+func held() -> LooseItem:
+	return _held if _held != null and is_instance_valid(_held) else null
+
+func _handle_grab() -> void:
+	_grab_used = false
+	var h := held()
+	if h:
+		ui.set_prompt("[LMB] Throw  [E] Bag it  [RMB] Drop   [color=%s]%s[/color]" % [ItemDB.rarity_color(h.item_id).to_html(false), Game.item_name(h.item_id)])
+		if Input.is_action_just_pressed("grab"):
+			throw_held()
+			_grab_used = true
+		elif Input.is_action_just_pressed("suck"):
+			release_held(Vector3.ZERO)
+			_grab_used = true
+		elif Input.is_action_just_pressed("interact"):
+			var li := h
+			release_held(Vector3.ZERO)
+			pick_up(li)
+			_block = 0.1
 		return
-	_magnet_t -= delta
-	if _magnet_t > 0.0:
+	if Input.is_action_just_pressed("grab") and _target is LooseItem:
+		grab(_target)
+		_grab_used = true
+
+func grab(li: LooseItem) -> void:
+	_cancel_hold()
+	_held = li
+	li.set_meta("held", true)
+	li.gravity_scale = 0.0
+	li.angular_damp = 6.0
+	Sfx.play("pickup", -8.0, 0.2)
+	_play("reach")
+
+func _carry_held(delta: float) -> void:
+	var h := held()
+	if h == null:
+		_held = null
 		return
-	_magnet_t = 0.25
+	var target := camera.global_position - camera.global_transform.basis.z * HOLD_DIST + Vector3(0, -0.25, 0)
+	var off := target - h.global_position
+	if off.length() > 3.5:
+		release_held(Vector3.ZERO)
+		return
+	var stiff := 14.0 / (1.0 + h.mass * 0.15)
+	h.linear_velocity = off * stiff
+	h.angular_velocity = h.angular_velocity.lerp(Vector3.ZERO, minf(1.0, delta * 5.0))
+
+func release_held(vel: Vector3) -> void:
+	var h := held()
+	_held = null
+	if h == null:
+		return
+	h.remove_meta("held")
+	h.gravity_scale = 1.0
+	h.angular_damp = 1.5
+	h.linear_velocity = vel
+
+func throw_held() -> void:
+	var h := held()
+	if h == null:
+		return
+	var fwd := -camera.global_transform.basis.z
+	var speed := 11.0 / sqrt(maxf(0.6, h.mass))
+	release_held(fwd * speed + Vector3(0, 1.8, 0) + velocity * 0.5)
+	h.apply_torque_impulse(Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 0.2 * h.mass)
+	h.set_meta("thrown", true)
+	play_throw()
+	Sfx.play("clank", -12.0, 0.3)
+
+# ---------------- suction pack: suck items into the tank, fire them out ----------------
+func _suction(delta: float) -> void:
+	var r: float = Game.stats["magnet"] * 2.5
+	if r <= 0.0 or held() != null:
+		return
+	_shoot_t -= delta
+	if Input.is_action_pressed("shoot") and _shoot_t <= 0.0:
+		_shoot_t = 0.14
+		fire_from_tank()
+	if not Input.is_action_pressed("suck"):
+		return
+	_suck_snd -= delta
+	if _suck_snd <= 0.0:
+		_suck_snd = 0.35
+		Sfx.play("grind_load", -18.0, 0.1)
+	var nozzle := camera.global_position - camera.global_transform.basis.z * 0.6 + Vector3(0, -0.3, 0)
+	var fwd := -camera.global_transform.basis.z
 	for li in get_tree().get_nodes_in_group("loose_items"):
-		if li.global_position.distance_to(global_position + Vector3(0, 0.5, 0)) < r:
-			if ItemDB.rarity_index(li.item_id) < 2 and Game.can_carry(li.item_id):
-				pick_up(li, true)
+		if not is_instance_valid(li) or li.has_meta("held"):
+			continue
+		var to: Vector3 = li.global_position - nozzle
+		var d := to.length()
+		if d > r or to.normalized().dot(fwd) < 0.8:
+			continue
+		if not Game.can_carry(li.item_id):
+			continue
+		if d < 0.9:
+			pick_up(li, true)
+			continue
+		li.linear_velocity = -to.normalized() * (4.0 + (r - d) * 1.5)
+
+## Shoot the cheapest grindable item out of the bag/tank as a physical object.
+func fire_from_tank() -> void:
+	var inv: Array = Game.state["inventory"]
+	var best := -1
+	for i in inv.size():
+		if Game.grindable(inv[i]) and (best < 0 or Game.item_value(inv[i]) < Game.item_value(inv[best])):
+			best = i
+	if best < 0:
+		return
+	var id: String = inv[best]
+	inv.remove_at(best)
+	Game.inventory_changed.emit()
+	var fwd := -camera.global_transform.basis.z
+	var li := LooseItem.spawn(get_tree().current_scene, id, camera.global_position + fwd * 0.9 + Vector3(0, -0.2, 0))
+	li.linear_velocity = fwd * 15.0 + velocity
+	li.set_meta("thrown", true)
+	Sfx.play("drop", -12.0, 0.3)
 
 func pick_up(li: LooseItem, quiet := false) -> void:
 	var id := li.item_id
@@ -348,8 +464,10 @@ func pick_up(li: LooseItem, quiet := false) -> void:
 	var note := -1
 	if d.get("lore", false):
 		note = Game.reveal_next_note()
-	if ItemDB.rarity_index(id) >= 2 or note >= 0:
+	if (ItemDB.rarity_index(id) >= 2 and not quiet) or note >= 0:
 		inspect(id, note)
+	elif quiet and ItemDB.rarity_index(id) >= 2:
+		Game.say("Sucked up: %s" % Game.item_name(id), ItemDB.rarity_color(id))
 	if d.get("serum", false) and not Game.is_known(id) and Game.state["tests"] == 0:
 		Game.say("Untested syringe. Take it to the test subject in the observation cell (by the site office).", Color("40ffb0"))
 

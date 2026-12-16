@@ -18,7 +18,8 @@ This first version has **one playable zone**, Site 9 (The Pit), a single enclose
 
 | | |
 | --- | --- |
-| ![Spawn](docs/01_spawn_grinder.png) | ![Pile](docs/03_pile.png) |
+| ![Spawn](docs/01_spawn_grinder.png) | ![Object floor](docs/03_pile.png) |
+| ![Mountain of objects](docs/03f_mountain.png) | ![Grabbing a heart](docs/03g_grab.png) |
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
@@ -48,7 +49,10 @@ runtime, so the repo is pure code.
 | WASD | Walk |
 | Shift | Sprint (uses stamina) |
 | Mouse | Look |
-| **E** / Left click | Interact. **Hold** to search piles, clear jams and restart generators |
+| **E** | Use things. **Hold** on the junk floor to dig, also clears jams and restarts generators. E on an item puts it in your bag |
+| **Left click** | **Grab** a loose item in your hands, click again to **throw** it (throw organs and waste straight into the grinder's mouth) |
+| **Right click** | With the **Suction Pack**: suck loose items into your tank. While holding an item: drop it |
+| **Q** | Suction Pack: fire items out of the tank, one after another (aim at the grinder) |
 | Tab / I | Inventory (inspect or drop items) |
 | F | Flashlight |
 | Esc | Pause menu (volume, sensitivity, save, wipe) |
@@ -112,8 +116,21 @@ runtime, so the repo is pure code.
     well and strengthen the cure signal, but they aren't the cure.
   - The only way to know is to test it on the subject. When the subject recovers, the ending
     plays.
-- **Everything is walkable**: the floor is a heightmap of compacted junk with a trimesh
-  collider, and more than 600 big props (wrecked cars, fridges, vending machines, hospital
+- **There is no ground, only objects**: the whole cavern floor is medical waste and organs
+  stacked in 1 m columns, up to ~110 layers deep, heaped into mountains up to 25 m high.
+  Hold E anywhere to dig: the top object pops out as a real item, the stack drops a layer
+  and you sink with it. **The deeper you dig below the original surface, the rarer the
+  finds.** Organ-looking objects give organs. New loads crash down the chute onto the mound.
+  See `world/junk_field.gd`.
+- **Items are physical, Lost Bitcoin-style**: grab them, carry them in your hands, throw them
+  into the grinder's mouth, or vacuum them up with the Suction Pack and fire them in. The
+  grinder spits back anything it shouldn't eat (untested serums, the cure).
+- **Only medical waste and organs**: eyeballs, intestines, stomachs, kidneys, lungs, livers,
+  hearts, brains, tumors and a mutated heart, plus syringes, sharps bins, waste bags,
+  instrument trays and drums. The big props are hospital equipment: ambulances, gurneys,
+  hospital beds, body bags, morgue drawer banks, organ fridges, autoclaves, ventilators,
+  pharmacy cabinets, X-ray viewers, IV stands and stacks of biohazard bins.
+- **Everything is walkable**: the junk floor is one heightmap collider, and more than 600 big props (wrecked cars, fridges, vending machines, hospital
   beds, server racks, shipping containers, mattresses, stacked crates) are solid. Some lie
   toppled and some are stacked, so you can climb over them. Piles have dome colliders you can
   walk up.
@@ -151,6 +168,7 @@ scripts/
   util/junk_kit.gd            # junk prop kit (one merged mesh per kind) + MultiMesh builder
   data/serum_db.gd            # what each syringe does to the test subject
   world/test_subject.gd       # observation cell, Subject 0417, injections and reactions
+  world/junk_field.gd         # the floor: stacked objects you dig through (no ground)
   world/world.gd              # builds The Pit: cavern, junk terrain, chute, platform, props, lamps; navmesh; autosave
   world/garbage_pile.gd       # searchable piles (deplete and refill while playing)
   world/search_container.gd   # event containers (truck, crate, research container, package)

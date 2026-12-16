@@ -267,6 +267,23 @@ static func sign_board(lines: String, w := 1.6, h := 0.9, bg := Color("b08a1c"),
 	n.add_child(back)
 	return n
 
+## Glossy, wet-looking flesh material for organs.
+static func wet(c: Color, rough := 0.18) -> StandardMaterial3D:
+	var key := "wet|%s|%s" % [c.to_html(), rough]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	_mats[key] = m
+	m.clearcoat_enabled = true
+	m.clearcoat = 1.0
+	m.clearcoat_roughness = 0.1
+	m.rim_enabled = true
+	m.rim = 0.25
+	m.rim_tint = 0.6
+	return m
+
 # ---------------- items ----------------
 static func item_mesh(id: String) -> Node3D:
 	var d: Dictionary = ItemDB.ITEMS[id]
@@ -321,6 +338,93 @@ static func item_mesh(id: String) -> Node3D:
 			root.add_child(stamp)
 			for i in 6:
 				root.add_child(box(Vector3(0.08 + randf() * 0.08, 0.002, 0.008), mat(Color("2a2a2a")), Vector3(-0.02, 0.008, -0.03 + i * 0.025)))
+		"eye":
+			root.add_child(sphere(0.06, mat(Color("eee8e0"), 0.15), Vector3.ZERO))
+			var iris := cyl(0.028, 0.028, 0.01, mat(Color("4a6a8a"), 0.1), Vector3(0, 0, 0.056), 12)
+			iris.rotation.x = PI / 2
+			root.add_child(iris)
+			var pupil := cyl(0.013, 0.013, 0.012, mat(Color("050505"), 0.05), Vector3(0, 0, 0.06), 10)
+			pupil.rotation.x = PI / 2
+			root.add_child(pupil)
+			var nerve := cyl(0.012, 0.006, 0.09, wet(Color("a04040")), Vector3(0, 0, -0.09), 6)
+			nerve.rotation.x = PI / 2
+			root.add_child(nerve)
+		"kidney":
+			var k1 := lumpy(0.07, 0.045, id.hash(), wet(c), 0.15)
+			k1.scale = Vector3(1.0, 1.0, 1.6)
+			k1.position = Vector3(0.02, 0, 0)
+			root.add_child(k1)
+			var hil := cyl(0.012, 0.012, 0.08, wet(Color("8a6a9a")), Vector3(-0.06, 0, 0), 6)
+			hil.rotation.z = PI / 2
+			root.add_child(hil)
+		"heart":
+			var h := lumpy(0.1, 0.12, id.hash(), wet(c), 0.2)
+			h.scale = Vector3(1.0, 1.0, 0.85)
+			root.add_child(h)
+			var apex := sphere(0.06, wet(c), Vector3(0.02, -0.09, 0.01))
+			apex.scale = Vector3(0.8, 1.3, 0.8)
+			root.add_child(apex)
+			var aorta := cyl(0.03, 0.035, 0.1, wet(Color("c87a6a")), Vector3(-0.02, 0.13, 0), 8)
+			aorta.rotation.z = 0.4
+			root.add_child(aorta)
+			root.add_child(cyl(0.022, 0.025, 0.08, wet(Color("5a5a9a")), Vector3(0.05, 0.12, -0.02), 8))
+			for i in 4:
+				var v := cyl(0.005, 0.005, 0.14, wet(Color("3a3a7a") if c.g < 0.3 else Color("1a3a10")), Vector3(-0.05 + i * 0.03, 0.0, 0.085), 4)
+				v.rotation = Vector3(0.1, 0, 0.3 - i * 0.2)
+				root.add_child(v)
+		"brain":
+			for side in [-1.0, 1.0]:
+				var hemi := lumpy(0.09, 0.075, id.hash() + int(side), wet(c, 0.35), 0.35)
+				hemi.scale = Vector3(0.75, 1.0, 1.35)
+				hemi.position = Vector3(side * 0.05, 0.0, 0.0)
+				root.add_child(hemi)
+			var stem := cyl(0.025, 0.018, 0.08, wet(c.darkened(0.2)), Vector3(0, -0.08, -0.04), 6)
+			stem.rotation.x = 0.4
+			root.add_child(stem)
+		"lung":
+			for side in [-1.0, 1.0]:
+				var lobe := lumpy(0.09, 0.14, id.hash() + int(side * 3), wet(c, 0.45), 0.3)
+				lobe.scale = Vector3(0.7, 1.0, 0.6)
+				lobe.position = Vector3(side * 0.07, 0, 0)
+				root.add_child(lobe)
+				var spot := lumpy(0.035, 0.03, id.hash() + 7, mat(Color("1a1414"), 0.6), 0.4)
+				spot.position = Vector3(side * 0.08, -0.03, 0.04)
+				root.add_child(spot)
+			root.add_child(cyl(0.018, 0.018, 0.1, wet(Color("e0d0c0")), Vector3(0, 0.12, 0), 8))
+		"liver":
+			var lv := lumpy(0.13, 0.06, id.hash(), wet(c), 0.15)
+			lv.scale = Vector3(1.4, 1.0, 0.9)
+			root.add_child(lv)
+			var lv2 := lumpy(0.07, 0.04, id.hash() + 1, wet(c), 0.15)
+			lv2.position = Vector3(-0.13, 0.01, 0.02)
+			root.add_child(lv2)
+			root.add_child(sphere(0.025, wet(Color("3a6a2a")), Vector3(0.04, -0.04, 0.06)))
+		"stomach":
+			var st1 := capsule(0.06, 0.24, wet(c, 0.3))
+			st1.rotation.z = PI / 2 - 0.4
+			root.add_child(st1)
+			var st2 := sphere(0.08, wet(c, 0.3), Vector3(-0.07, 0.03, 0))
+			root.add_child(st2)
+		"intestine":
+			for i in 4:
+				var t := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.06 + i * 0.012
+				tm.outer_radius = 0.09 + i * 0.012
+				tm.rings = 14
+				tm.ring_segments = 6
+				t.mesh = tm
+				t.material_override = wet(c.lerp(Color("a06a70"), i * 0.2), 0.3)
+				t.position = Vector3(randf_range(-0.02, 0.02), i * 0.035, randf_range(-0.02, 0.02))
+				t.rotation = Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.3, 0.3))
+				root.add_child(t)
+		"tumor":
+			root.add_child(lumpy(0.11, 0.1, id.hash(), wet(c, 0.4), 0.55))
+			for i in 5:
+				var nod := lumpy(0.04, 0.04, id.hash() + i, wet(c.lerp(Color("6a2a2a"), 0.4), 0.4), 0.5)
+				var a := TAU * i / 5.0
+				nod.position = Vector3(cos(a) * 0.09, randf_range(-0.03, 0.06), sin(a) * 0.09)
+				root.add_child(nod)
 		"cure":
 			root.add_child(box(Vector3(0.34, 0.08, 0.12), mat(Color("7a8288"), 0.3, 0.9)))
 			root.add_child(box(Vector3(0.06, 0.085, 0.125), mat(Color("20a060"), 0.5, 0.2, Color("20a060"), 1.0), Vector3(-0.12, 0, 0)))

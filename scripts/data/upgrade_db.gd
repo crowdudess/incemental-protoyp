@@ -31,8 +31,8 @@ const UPGRADES := [
 		"desc": "+12% chance per level to pull an extra item from each search."},
 	{"id": "luck", "cat": "scav", "name": "Detection Equipment", "base": 80.0, "growth": 1.38, "max": 30,
 		"desc": "Geiger counter, UV lamp, bio-scanner. +10% rare discovery weight."},
-	{"id": "magnet", "cat": "scav", "name": "Grabber Pole", "base": 70.0, "growth": 1.45, "max": 10,
-		"desc": "Automatically snag loose items within reach as you walk by."},
+	{"id": "magnet", "cat": "scav", "name": "Suction Pack", "base": 70.0, "growth": 1.45, "max": 10,
+		"desc": "A waste vacuum. Hold right mouse to suck loose items into your tank, press Q to fire them out (straight into the grinder)."},
 	{"id": "boots", "cat": "scav", "name": "Steel-Toe Boots", "base": 40.0, "growth": 1.4, "max": 10,
 		"desc": "+5% movement speed. The mud is slightly less of a problem."},
 	{"id": "regen", "cat": "scav", "name": "Pile Turnover", "base": 55.0, "growth": 1.33, "max": 15,
@@ -117,7 +117,7 @@ static func effect_text(id: String, l: int) -> String:
 		"searchSpeed": return "+%s search speed" % _pct(l * 0.15)
 		"extraFind": return "%s extra-item chance" % _pct(l * 0.12)
 		"luck": return "+%s rare chance" % _pct(l * 0.10)
-		"magnet": return ("%.1f m pickup radius" % (1.0 + l * 0.5)) if l > 0 else "none"
+		"magnet": return ("%.1f m suction, hold RMB / fire with Q" % ((1.0 + l * 0.5) * 2.5)) if l > 0 else "none"
 		"boots": return "+%s move speed" % _pct(l * 0.05)
 		"regen": return "+%s refill rate" % _pct(l * 0.2)
 		"grindSpeed": return "+%s speed" % _pct(l * 0.12)

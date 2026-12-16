@@ -38,15 +38,17 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
-	if global_position.y < -5.0:
-		global_position.y = 1.0
+	if not freeze and global_position.y < -40.0:
+		queue_free()
+	if global_position.y < -36.0:
+		global_position.y = 2.0
 		linear_velocity = Vector3.ZERO
 
 func interact_prompt(_player) -> String:
 	var d: Dictionary = ItemDB.ITEMS[item_id]
 	if not Game.can_carry(item_id):
-		return "[color=#c06040]Too heavy: %s (%.1f kg)[/color]" % [Game.item_name(item_id), d["weight"]]
-	return "[E] Pick up [color=%s]%s[/color]  %.1f kg" % [ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), d["weight"]]
+		return "[LMB] Grab  [color=#c06040](bag full)[/color]  %s  %.1f kg" % [Game.item_name(item_id), d["weight"]]
+	return "[LMB] Grab  [E] Bag  [color=%s]%s[/color]  %.1f kg" % [ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), d["weight"]]
 
 func interact_hold_time(_player) -> float:
 	return 0.0
