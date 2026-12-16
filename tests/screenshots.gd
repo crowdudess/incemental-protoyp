@@ -23,7 +23,7 @@ func _ready() -> void:
 	await _wait(1.0)
 	var p: Player = main.player
 	await _shot(out + "/01_spawn_grinder.png", Vector3(0, 0.2, 15), 0.0, -0.05)
-	await _shot(out + "/02_intake.png", Vector3(-1.2, 0.2, 6.0), 0.25, -0.35)
+	await _shot(out + "/02_intake.png", Vector3(-0.8, 0.2, 4.6), 0.1, -0.75)
 	var w = get_tree().current_scene
 	# the floor is nothing but objects: up close, then a mountain of them
 	await _shot(out + "/03_pile.png", Vector3(24, w.height_at(24, 28) + 0.2, 28), 0.3, -0.55)

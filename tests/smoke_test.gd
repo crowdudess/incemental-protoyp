@@ -162,6 +162,11 @@ func run() -> void:
 	check(is_instance_valid(syr), "grinder spits out untested serums")
 	if is_instance_valid(syr):
 		syr.queue_free()
+	player.global_position = Vector3(0, -1.5, 0.5)
+	player.velocity = Vector3.ZERO
+	await frames(4)
+	check(player.global_position.y > -0.5, "falling into the shredder pit throws you back out")
+	await frames(10)
 	print("== suction pack")
 	Game.state["upgrades"]["magnet"] = 4
 	Game.recompute_stats()

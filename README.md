@@ -63,7 +63,8 @@ runtime, so the repo is pure code.
 
 1. **Search** a garbage pile (hold E). Finds pop out as physical objects.
 2. **Pick them up.** Each item has a weight, and your carrying capacity is limited.
-3. **Carry** them to the grinder intake and press E to dump your bag.
+3. **Carry** them to the grinder and throw them into its pit, or press E at the pit to dump
+   your bag.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
 5. **Upgrade** at the physical terminal. There are 31 upgrade lines with **489 tiers** in total,
    across Scavenging, Processing, Infrastructure and Automation.
@@ -125,6 +126,16 @@ runtime, so the repo is pure code.
 - **Items are physical, Lost Bitcoin-style**: grab them, carry them in your hands, throw them
   into the grinder's mouth, or vacuum them up with the Suction Pack and fire them in. The
   grinder spits back anything it shouldn't eat (untested serums, the cure).
+- **The grinder is an industrial shredder sunk into the platform**: a 4×4 m pit in the deck
+  with sloped steel hopper walls, and four counter-rotating shafts of hooked cutter discs
+  turning 2.4 m down over a hot, glowing cutting chamber. A gantry with the sign, beacon and
+  a splash guard stands over the back edge, so overshooting throws drop back in. The 400 kW
+  motor and gearbox sit on the deck beside it, and extra chambers bolt on in a row behind.
+  Railings guard the sides; the front is open, and if you fall in, the emergency stop throws
+  you back out.
+- **No dirt anywhere**: the floor and the mountains are drawn entirely from props. Every
+  column shows its top objects plus fillers, and on slopes and in dug holes the layers
+  underneath are shown too. The only thing between objects is shadow.
 - **Only medical waste and organs**: eyeballs, intestines, stomachs, kidneys, lungs, livers,
   hearts, brains, tumors and a mutated heart, plus syringes, sharps bins, waste bags,
   instrument trays and drums. The big props are hospital equipment: ambulances, gurneys,
@@ -173,7 +184,7 @@ scripts/
   world/garbage_pile.gd       # searchable piles (deplete and refill while playing)
   world/search_container.gd   # event containers (truck, crate, research container, package)
   world/loose_item.gd         # physical items (RigidBody3D)
-  world/grinder.gd            # the grinder: hopper queue, chambers, visuals, jams
+  world/grinder.gd            # the sunken shredder pit: hopper queue, cutters, chambers, jams
   world/grinder_panel.gd      # live status panel / jam clearing
   world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd, north_gate.gd
   player/player.gd            # first-person controller, hands, carts, interaction, inspection

@@ -46,9 +46,9 @@ func _build_mouth() -> void:
 	_mouth.monitorable = false
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(3.0, 1.6, 2.5)
+	bs.size = Vector3(PIT.size.x - 0.1, 3.4, PIT.size.y - 0.1)
 	cs.shape = bs
-	cs.position = Vector3(0, 1.0, 1.75)
+	cs.position = Vector3(PIT.position.x + PIT.size.x / 2.0, -1.3, PIT.position.y + PIT.size.y / 2.0)
 	_mouth.add_child(cs)
 	add_child(_mouth)
 	_mouth.body_entered.connect(_swallow)
@@ -62,7 +62,8 @@ func _swallow(body: Node) -> void:
 			_reject_t = 2.0
 			Game.say("The grinder spits out the %s. Keep it." % Game.item_name(id), Color("c0a060"))
 			Sfx.play_at("deny", global_position, -6.0)
-		body.linear_velocity = Vector3(randf_range(-1, 1), 4.5, 4.0)
+		body.global_position = to_global(Vector3(randf_range(-1, 1), 0.8, PIT.end.y + 0.6))
+		body.linear_velocity = Vector3(randf_range(-1, 1), 3.0, 3.0)
 		return
 	if add_items([id], body.global_position) > 0:
 		body.remove_from_group("loose_items")
@@ -77,75 +78,131 @@ func _check_mouth(delta: float) -> void:
 	for b in _mouth.get_overlapping_bodies():
 		_swallow(b)
 
+## The pit in the deck (local space). Items fall through PIT_TOP into the shafts.
+const PIT := Rect2(-2.0, -1.5, 4.0, 4.0)     # x, z, w, d
+const PIT_FLOOR := -3.6
+const SHAFT_Y := -2.35
+
 func _build() -> void:
 	var rust := MF.rust()
 	var metal := MF.metal()
-	var dark := MF.mat(Color("141412"), 0.9)
-	# concrete pad
-	var pad := MF.box(Vector3(16, 0.2, 13), MF.concrete(), Vector3(0, 0.1, 0.5))
-	add_child(pad)
+	var steel := MF.mat(Color("6a6e70"), 0.45, 0.85)
+	var dark := MF.mat(Color("0c0c0a"), 0.95)
+	var cx := PIT.position.x + PIT.size.x / 2.0
+	var cz := PIT.position.y + PIT.size.y / 2.0
 	_body_root = Node3D.new()
 	add_child(_body_root)
 	var b := _body_root
-	# intake chute (front, waist height so the player can dump into it)
-	b.add_child(MF.box(Vector3(3.2, 1.2, 0.15), rust, Vector3(0, 0.8, 3.0)))            # front lip
-	b.add_child(MF.box(Vector3(0.15, 1.5, 2.6), rust, Vector3(-1.6, 0.95, 1.75)))       # side walls
-	b.add_child(MF.box(Vector3(0.15, 1.5, 2.6), rust, Vector3(1.6, 0.95, 1.75)))
-	b.add_child(MF.box(Vector3(3.2, 0.1, 2.6), dark, Vector3(0, 0.25, 1.75)))           # floor of chute
-	var stripe := MF.box(Vector3(3.25, 0.2, 0.18), MF.hazard(), Vector3(0, 1.4, 3.02))
-	b.add_child(stripe)
-	# rollers inside the chute
-	for i in 2:
-		var r := MF.cyl(0.35, 0.35, 2.9, metal, Vector3(0, 0.6, 1.4 + i * 0.75), 10)
-		r.rotation.z = PI / 2
-		for k in 6:
-			var tooth := MF.box(Vector3(0.08, 0.85, 0.12), MF.mat(Color("5a5a54"), 0.4, 0.8))
-			tooth.position = Vector3(0, -1.2 + k * 0.48, 0)
-			tooth.rotation.y = k * 0.9
-			r.add_child(tooth)
-		b.add_child(r)
-		_rollers.append(r)
-	# main housing
-	b.add_child(MF.box(Vector3(5.2, 4.2, 4.0), rust, Vector3(0, 2.3, -1.4)))
-	b.add_child(MF.box(Vector3(5.6, 0.4, 4.4), metal, Vector3(0, 4.5, -1.4)))
-	b.add_child(MF.box(Vector3(4.0, 1.8, 0.1), MF.hazard(), Vector3(0, 3.4, 0.62)))
-	var title := MF.label("WASTE PROCESSOR  UNIT 01", 90, Color("d8c890"))
-	title.position = Vector3(0, 3.4, 0.7)
-	b.add_child(title)
-	var warn := MF.label("DANGER - DO NOT ENTER INTAKE\nAUTHORIZED PERSONNEL ONLY", 48, Color("c04030"))
-	warn.position = Vector3(0, 2.3, 0.7)
-	b.add_child(warn)
-	# smokestack & pipes
-	b.add_child(MF.cyl(0.45, 0.55, 6.0, rust, Vector3(1.8, 7.5, -2.4), 12))
-	b.add_child(MF.cyl(0.55, 0.55, 0.3, metal, Vector3(1.8, 10.4, -2.4), 12))
+	var body := StaticBody3D.new()
+	add_child(body)
+	# --- the pit: steel-lined shaft sunk into the platform ---
+	var x0 := PIT.position.x
+	var x1 := PIT.end.x
+	var z0 := PIT.position.y
+	var z1 := PIT.end.y
+	var depth := -PIT_FLOOR
+	for w in [[Vector3(PIT.size.x, depth, 0.1), Vector3(cx, PIT_FLOOR / 2.0, z0)], [Vector3(PIT.size.x, depth, 0.1), Vector3(cx, PIT_FLOOR / 2.0, z1)],
+			[Vector3(0.1, depth, PIT.size.y), Vector3(x0, PIT_FLOOR / 2.0, cz)], [Vector3(0.1, depth, PIT.size.y), Vector3(x1, PIT_FLOOR / 2.0, cz)]]:
+		add_child(MF.box(w[0], rust, w[1]))
+	add_child(MF.box(Vector3(PIT.size.x, 0.1, PIT.size.y), dark, Vector3(cx, PIT_FLOOR, cz)))
+	_add_box_col(body, Vector3(PIT.size.x + 1, 0.4, PIT.size.y + 1), Vector3(cx, PIT_FLOOR - 0.2, cz))
+	# sloped hopper plates funnel everything down into the cutters
+	var throat := Vector2(1.45, 1.0)
+	for side in [-1.0, 1.0]:
+		var plate := Node3D.new()
+		plate.position = Vector3(cx + side * PIT.size.x / 2.0, -0.15, cz)
+		plate.rotation.z = side * 0.62
+		plate.add_child(MF.box(Vector3(0.08, 1.9, PIT.size.y - 0.1), steel, Vector3(-side * 0.04, -0.95, 0)))
+		var pb := StaticBody3D.new()
+		var pcs := CollisionShape3D.new()
+		var pbs := BoxShape3D.new()
+		pbs.size = Vector3(0.1, 1.9, PIT.size.y - 0.1)
+		pcs.shape = pbs
+		pcs.position = Vector3(-side * 0.04, -0.95, 0)
+		pb.add_child(pcs)
+		plate.add_child(pb)
+		add_child(plate)
+	for side in [-1.0, 1.0]:
+		var plate := Node3D.new()
+		plate.position = Vector3(cx, -0.15, cz + side * PIT.size.y / 2.0)
+		plate.rotation.x = -side * 0.55
+		plate.add_child(MF.box(Vector3(PIT.size.x - 0.1, 1.7, 0.08), steel, Vector3(0, -0.85, -side * 0.04)))
+		add_child(plate)
+	# rim: heavy hazard-striped steel frame flush with the deck, a low curb to trip on
+	for e in [[Vector3(PIT.size.x + 0.6, 0.22, 0.3), Vector3(cx, 0.11, z0 - 0.15)], [Vector3(PIT.size.x + 0.6, 0.22, 0.3), Vector3(cx, 0.11, z1 + 0.15)],
+			[Vector3(0.3, 0.22, PIT.size.y), Vector3(x0 - 0.15, 0.11, cz)], [Vector3(0.3, 0.22, PIT.size.y), Vector3(x1 + 0.15, 0.11, cz)]]:
+		add_child(MF.box(e[0], MF.hazard(), e[1]))
+		_add_box_col(body, e[0], e[1])
+	# --- the cutters: four counter-rotating hooked-disc shafts ---
+	var shaft_z := [cz - 0.85, cz - 0.28, cz + 0.28, cz + 0.85]
+	var disc_mat := MF.mat(Color("7a7e80"), 0.35, 0.9)
+	var tooth_mat := MF.mat(Color("9a9890"), 0.3, 0.95)
+	var blood := MF.wet(Color("4a0a08"), 0.3)
 	for i in 4:
-		var p := MF.cyl(0.14, 0.14, 4.5, metal, Vector3(-2.75, 2.2, -3.0 + i * 0.6), 8)
-		b.add_child(p)
-		var p2 := MF.cyl(0.14, 0.14, 2.0, metal, Vector3(-2.0, 4.45, -3.0 + i * 0.6), 8)
-		p2.rotation.z = PI / 2
-		b.add_child(p2)
-	var big_pipe := MF.cyl(0.35, 0.35, 6.0, rust, Vector3(-4.5, 1.2, -1.4), 12)
-	big_pipe.rotation.x = PI / 2
-	b.add_child(big_pipe)
-	# output hatch at the back with shredded sludge
-	b.add_child(MF.box(Vector3(1.8, 1.0, 1.4), metal, Vector3(0, 0.7, -4.1)))
-	var sludge := MF.lumpy(1.6, 0.5, 9, MF.mat(Color("2a2a1e"), 0.6), 0.3)
-	sludge.position = Vector3(0, 0.15, -5.6)
+		var sh := Node3D.new()
+		sh.position = Vector3(cx, SHAFT_Y, shaft_z[i])
+		var core := MF.cyl(0.13, 0.13, throat.x * 2.0 + 0.6, steel)
+		core.rotation.z = PI / 2
+		sh.add_child(core)
+		for k in 11:
+			var dx := -throat.x + 0.13 + k * 0.265 + (0.13 if i % 2 == 1 else 0.0)
+			if absf(dx) > throat.x:
+				continue
+			var disc := MF.cyl(0.3, 0.3, 0.1, disc_mat, Vector3(dx, 0, 0), 10)
+			disc.rotation.z = PI / 2
+			sh.add_child(disc)
+			for t in 3:
+				var hook := Node3D.new()
+				hook.position.x = dx
+				hook.rotation.x = TAU * t / 3.0 + k * 0.7
+				var tooth := MF.box(Vector3(0.09, 0.14, 0.16), blood if (k + t + i) % 5 == 0 else tooth_mat, Vector3(0, 0.33, 0.04))
+				tooth.rotation.x = 0.5
+				hook.add_child(tooth)
+				sh.add_child(hook)
+		# bearing blocks in the pit walls
+		for sx in [x0 + 0.12, x1 - 0.12]:
+			add_child(MF.box(Vector3(0.22, 0.4, 0.4), MF.green_metal(), Vector3(sx, SHAFT_Y, shaft_z[i])))
+		add_child(sh)
+		_rollers.append(sh)
+	# a hot, sick glow from the cutting chamber below
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("ff5a20")
+	glow.light_energy = 2.5
+	glow.omni_range = 5.0
+	glow.position = Vector3(cx, PIT_FLOOR + 0.5, cz)
+	add_child(glow)
+	_warn_lights.append([null, glow])
+	var sludge := MF.lumpy(1.6, 0.25, 9, MF.wet(Color("2a0e0a"), 0.35), 0.3)
+	sludge.position = Vector3(cx, PIT_FLOOR + 0.05, cz)
 	add_child(sludge)
-	# warning lights
-	for x in [-2.4, 2.4]:
-		var lm := MF.sphere(0.14, MF.mat(Color("ff8a20"), 0.4, 0.0, Color("ff8a20"), 3.0), Vector3(x, 4.85, 0.6))
+	# --- gantry over the pit: sign, beacon, warning lights, back splash guard ---
+	for sx in [x0 - 0.45, x1 + 0.45]:
+		b.add_child(MF.box(Vector3(0.3, 4.6, 0.3), rust, Vector3(sx, 2.3, z0 - 0.3)))
+		_add_box_col(body, Vector3(0.3, 4.6, 0.3), Vector3(sx, 2.3, z0 - 0.3))
+	b.add_child(MF.box(Vector3(PIT.size.x + 1.2, 0.5, 0.4), rust, Vector3(cx, 4.4, z0 - 0.3)))
+	# splash guard hangs over the back edge so overshooting throws drop into the pit
+	var guard := MF.box(Vector3(PIT.size.x + 0.6, 3.6, 0.12), MF.mat(Color("3a3c3a"), 0.6, 0.7), Vector3(cx, 2.15, z0 + 0.1))
+	b.add_child(guard)
+	_add_box_col(body, Vector3(PIT.size.x + 0.6, 3.6, 0.2), Vector3(cx, 2.15, z0 + 0.1))
+	b.add_child(MF.box(Vector3(PIT.size.x + 0.4, 0.5, 0.05), MF.hazard(), Vector3(cx, 3.6, z0 + 0.18)))
+	var title := MF.label("WASTE SHREDDER  UNIT 01", 90, Color("d8c890"))
+	title.position = Vector3(cx, 2.8, z0 + 0.18)
+	b.add_child(title)
+	var warn := MF.label("DANGER - DO NOT ENTER PIT\nROTATING CUTTERS BELOW", 48, Color("c04030"))
+	warn.position = Vector3(cx, 2.0, z0 + 0.18)
+	b.add_child(warn)
+	for sx in [x0 - 0.45, x1 + 0.45]:
+		var lm := MF.sphere(0.14, MF.mat(Color("ff8a20"), 0.4, 0.0, Color("ff8a20"), 3.0), Vector3(sx, 4.8, z0 - 0.3))
 		b.add_child(lm)
 		var ol := OmniLight3D.new()
 		ol.light_color = Color("ff8a30")
 		ol.light_energy = 1.2
 		ol.omni_range = 7.0
-		ol.position = Vector3(x, 4.85, 1.0)
+		ol.position = Vector3(sx, 4.8, z0 + 0.2)
 		b.add_child(ol)
 		_warn_lights.append([lm, ol])
-	# rotating beacon on top
 	_beacon_pivot = Node3D.new()
-	_beacon_pivot.position = Vector3(0, 5.0, -1.4)
+	_beacon_pivot.position = Vector3(cx, 4.65, z0 - 0.3)
 	b.add_child(_beacon_pivot)
 	_beacon_pivot.add_child(MF.cyl(0.18, 0.2, 0.3, MF.mat(Color("ffa020"), 0.3, 0.0, Color("ffa020"), 2.0), Vector3(0, 0.15, 0)))
 	_beacon = SpotLight3D.new()
@@ -156,26 +213,55 @@ func _build() -> void:
 	_beacon.position.y = 0.2
 	_beacon.rotation.x = -0.25
 	_beacon_pivot.add_child(_beacon)
-	# interior light above chute
+	# work light hanging over the pit
 	var cl := OmniLight3D.new()
 	cl.light_color = Color("d0c8a0")
-	cl.light_energy = 1.5
-	cl.omni_range = 6.0
-	cl.position = Vector3(0, 2.0, 2.2)
+	cl.light_energy = 1.8
+	cl.omni_range = 7.0
+	cl.position = Vector3(cx, 3.8, cz)
 	add_child(cl)
-	# particles
+	# safety railings on the sides (the front is open so you can dump into it)
+	for sx in [x0 - 0.35, x1 + 0.35]:
+		for zz in [z0 + 0.2, cz, z1 - 0.2]:
+			add_child(MF.box(Vector3(0.07, 1.1, 0.07), MF.mat(Color("c8a020"), 0.5, 0.5), Vector3(sx, 0.55, zz)))
+		add_child(MF.box(Vector3(0.06, 0.06, PIT.size.y), MF.mat(Color("c8a020"), 0.5, 0.5), Vector3(sx, 1.1, cz)))
+		add_child(MF.box(Vector3(0.05, 0.05, PIT.size.y), MF.mat(Color("c8a020"), 0.5, 0.5), Vector3(sx, 0.6, cz)))
+		_add_box_col(body, Vector3(0.12, 1.15, PIT.size.y), Vector3(sx, 0.58, cz))
+	# --- drive: electric motor + gearbox on the deck beside the pit ---
+	var motor_x := x0 - 1.6
+	b.add_child(MF.box(Vector3(1.5, 1.3, 2.4), MF.green_metal(), Vector3(motor_x, 0.65, cz)))
+	var motor := MF.cyl(0.55, 0.55, 1.6, MF.mat(Color("2a4a6a"), 0.5, 0.6), Vector3(motor_x - 1.4, 0.65, cz), 14)
+	motor.rotation.z = PI / 2
+	b.add_child(motor)
+	for k in 6:
+		var fin := MF.cyl(0.6, 0.6, 0.05, metal, Vector3(motor_x - 0.8 - k * 0.24, 0.65, cz), 14)
+		fin.rotation.z = PI / 2
+		b.add_child(fin)
+	b.add_child(MF.box(Vector3(0.7, 0.5, 0.6), MF.mat(Color("2a2a28"), 0.7), Vector3(motor_x - 1.4, 1.4, cz)))
+	var mlbl := MF.label("400 kW", 40, Color("c8c090"))
+	mlbl.position = Vector3(motor_x - 1.4, 0.65, cz + 0.57)
+	b.add_child(mlbl)
+	_add_box_col(body, Vector3(3.2, 1.4, 2.4), Vector3(motor_x - 0.7, 0.7, cz))
+	# exhaust stack rising from below the deck behind the gantry
+	b.add_child(MF.cyl(0.45, 0.55, 8.0, rust, Vector3(x1 + 1.3, 4.0, z0 - 1.4), 12))
+	b.add_child(MF.cyl(0.55, 0.55, 0.3, metal, Vector3(x1 + 1.3, 8.0, z0 - 1.4), 12))
+	_add_box_col(body, Vector3(1.1, 8.0, 1.1), Vector3(x1 + 1.3, 4.0, z0 - 1.4))
+	var duct := MF.cyl(0.3, 0.3, 1.6, rust, Vector3(x1 + 0.6, 0.3, z0 - 1.4), 10)
+	duct.rotation.z = PI / 2
+	b.add_child(duct)
+	# particles: sparks and blood mist kick up out of the pit
 	_sparks = CPUParticles3D.new()
-	_sparks.amount = 40
-	_sparks.lifetime = 0.6
+	_sparks.amount = 50
+	_sparks.lifetime = 0.8
 	_sparks.emitting = false
-	_sparks.position = Vector3(0, 0.9, 1.8)
-	_sparks.direction = Vector3(0, 1, 0.4)
-	_sparks.spread = 50.0
-	_sparks.initial_velocity_min = 2.0
-	_sparks.initial_velocity_max = 5.0
+	_sparks.position = Vector3(cx, SHAFT_Y + 0.3, cz)
+	_sparks.direction = Vector3(0, 1, 0)
+	_sparks.spread = 25.0
+	_sparks.initial_velocity_min = 3.0
+	_sparks.initial_velocity_max = 6.5
 	_sparks.gravity = Vector3(0, -9.8, 0)
 	_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_sparks.emission_box_extents = Vector3(1.2, 0.1, 0.4)
+	_sparks.emission_box_extents = Vector3(1.3, 0.1, 0.8)
 	var sm := SphereMesh.new()
 	sm.radius = 0.02
 	sm.height = 0.04
@@ -185,7 +271,7 @@ func _build() -> void:
 	_smoke = CPUParticles3D.new()
 	_smoke.amount = 30
 	_smoke.lifetime = 5.0
-	_smoke.position = Vector3(1.8, 10.6, -2.4)
+	_smoke.position = Vector3(x1 + 1.3, 8.2, z0 - 1.4)
 	_smoke.direction = Vector3(0.3, 1, 0)
 	_smoke.spread = 15.0
 	_smoke.initial_velocity_min = 1.0
@@ -203,23 +289,13 @@ func _build() -> void:
 	smm.material = smat
 	_smoke.mesh = smm
 	add_child(_smoke)
-	# collision
-	var body := StaticBody3D.new()
-	add_child(body)
-	_add_box_col(body, Vector3(3.4, 1.4, 0.3), Vector3(0, 0.7, 3.0))
-	_add_box_col(body, Vector3(0.3, 1.5, 2.8), Vector3(-1.6, 0.75, 1.75))
-	_add_box_col(body, Vector3(0.3, 1.5, 2.8), Vector3(1.6, 0.75, 1.75))
-	_add_box_col(body, Vector3(3.2, 1.0, 2.6), Vector3(0, 0.5, 1.75))
-	_add_box_col(body, Vector3(5.4, 5.0, 4.2), Vector3(0, 2.5, -1.4))
-	_add_box_col(body, Vector3(2.0, 1.2, 1.6), Vector3(0, 0.6, -4.1))
-	_add_box_col(body, Vector3(1.2, 10, 1.2), Vector3(1.8, 5, -2.4))
 	# audio
 	_hum = AudioStreamPlayer3D.new()
 	_hum.stream = Sfx.streams["grinder"]
 	_hum.unit_size = 6.0
 	_hum.max_distance = 70.0
 	_hum.volume_db = -4.0
-	_hum.position = Vector3(0, 2, 0)
+	_hum.position = Vector3(cx, -1.0, cz)
 	add_child(_hum)
 	_hum.play()
 	_load_snd = AudioStreamPlayer3D.new()
@@ -227,15 +303,31 @@ func _build() -> void:
 	_load_snd.unit_size = 5.0
 	_load_snd.max_distance = 60.0
 	_load_snd.volume_db = -60.0
-	_load_snd.position = Vector3(0, 1, 2)
+	_load_snd.position = Vector3(cx, -1.5, cz)
 	add_child(_load_snd)
 	_load_snd.play()
-	# control panel
+	_chute_top = Vector3(cx, 0.6, cz)
+	# control panel at the pit's front corner
 	panel = GrinderPanel.new()
 	panel.grinder = self
-	panel.position = Vector3(3.3, 0, 3.4)
-	panel.rotation.y = -0.4
+	panel.position = Vector3(x1 + 1.3, 0, z1 + 0.6)
+	panel.rotation.y = -0.5
 	add_child(panel)
+
+## Walking into the pit: the cutters catch you and the machine throws you back out.
+func _pit_check() -> void:
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl == null:
+		return
+	var lp: Vector3 = to_local(pl.global_position)
+	if lp.y < -0.9 and PIT.grow(0.2).has_point(Vector2(lp.x, lp.z)):
+		pl.global_position = to_global(Vector3(PIT.position.x + PIT.size.x / 2.0, 0.3, PIT.end.y + 1.6))
+		pl.velocity = Vector3(0, 3, 4)
+		if pl.has_method("shake"):
+			pl.shake(1.2)
+		Sfx.play("crunch", 2.0, 0.0)
+		Sfx.play("alarm", -8.0, 0.0)
+		Game.say("You fell into the shredder pit. The emergency stop kicked in. Barely.", Color("ff5040"))
 
 func _add_box_col(body: StaticBody3D, size: Vector3, pos: Vector3) -> void:
 	var cs := CollisionShape3D.new()
@@ -250,18 +342,18 @@ func _refresh_chambers() -> void:
 	while _chambers.size() < want:
 		var k := _chambers.size()
 		var side := -1.0 if k % 2 == 0 else 1.0
-		var offset = 3.5 + floor(k / 2.0) * 1.7
+		var offset = 0.9 + floor(k / 2.0) * 1.75
 		var c := Node3D.new()
-		c.position = Vector3(side * offset, 0, -1.4)
-		c.add_child(MF.box(Vector3(1.5, 3.2, 3.2), MF.green_metal(), Vector3(0, 1.8, 0)))
-		c.add_child(MF.box(Vector3(1.6, 0.25, 3.3), MF.metal(), Vector3(0, 3.5, 0)))
-		var win := MF.box(Vector3(0.05, 0.6, 1.2), MF.mat(Color("ff7a20"), 0.3, 0.0, Color("ff6a10"), 2.5), Vector3(side * 0.76, 2.0, 0))
+		c.position = Vector3(side * offset, 0, -4.6)
+		c.add_child(MF.box(Vector3(1.5, 3.2, 3.2), MF.green_metal(), Vector3(0, 1.6, 0)))
+		c.add_child(MF.box(Vector3(1.6, 0.25, 3.3), MF.metal(), Vector3(0, 3.3, 0)))
+		var win := MF.box(Vector3(1.0, 0.6, 0.05), MF.mat(Color("ff7a20"), 0.3, 0.0, Color("ff6a10"), 2.5), Vector3(0, 2.0, 1.62))
 		c.add_child(win)
-		var pipe := MF.cyl(0.18, 0.18, offset - 2.5, MF.metal(), Vector3(-side * (offset - 2.5) / 2.0 - side * 0.75, 2.8, 0.8), 8)
-		pipe.rotation.z = PI / 2
+		var pipe := MF.cyl(0.18, 0.18, 2.6, MF.metal(), Vector3(0, 2.8, 2.0), 8)
+		pipe.rotation.x = PI / 2
 		c.add_child(pipe)
 		var lbl := MF.label("CHAMBER %02d" % (k + 2), 60, Color("c8c090"))
-		lbl.position = Vector3(0, 2.9, 1.62)
+		lbl.position = Vector3(0, 2.9, 1.64)
 		c.add_child(lbl)
 		var body := StaticBody3D.new()
 		c.add_child(body)
@@ -285,7 +377,7 @@ func add_items(ids: Array, from := Vector3.INF) -> int:
 		queue.append(id)
 		var m := MF.item_mesh(id)
 		add_child(m)
-		var target := Vector3(randf_range(-1.1, 1.1), 0.4 + min(_hopper_nodes.size(), 12) * 0.04, randf_range(1.9, 2.6))
+		var target := Vector3(randf_range(-1.2, 1.2), SHAFT_Y + 0.45 + min(_hopper_nodes.size(), 16) * 0.05, PIT.position.y + PIT.size.y / 2.0 + randf_range(-0.9, 0.9))
 		var start := to_local(from) if from != Vector3.INF else _chute_top + Vector3(0, 0.5, 0.5)
 		m.position = start
 		m.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
@@ -313,7 +405,7 @@ func _process(delta: float) -> void:
 			slots.append({"id": id, "t": 0.0, "dur": dur, "node": node})
 			if node and dur > 0.3:
 				var tw := create_tween()
-				tw.tween_property(node, "position", Vector3(randf_range(-0.8, 0.8), 0.75, 1.75), 0.25)
+				tw.tween_property(node, "position", Vector3(randf_range(-1.0, 1.0), SHAFT_Y + 0.35, PIT.position.y + PIT.size.y / 2.0 + randf_range(-0.3, 0.3)), 0.25)
 	# advance slots
 	var done: Array = []
 	for s in slots:
@@ -323,7 +415,7 @@ func _process(delta: float) -> void:
 		if node and is_instance_valid(node):
 			var f: float = clampf(s["t"] / s["dur"], 0.0, 1.0)
 			node.scale = Vector3.ONE * lerpf(1.0, 0.1, f) * (1.0 + sin(_time * 50.0) * 0.08)
-			node.position.y = lerpf(0.75, 0.35, f)
+			node.position.y = lerpf(SHAFT_Y + 0.35, SHAFT_Y - 0.2, f)
 			node.rotation.x += delta * 12.0
 		if s["t"] >= s["dur"]:
 			done.append(s)
@@ -341,6 +433,9 @@ func _process(delta: float) -> void:
 	_beacon_pivot.rotation.y += delta * (6.0 if jammed else 2.5)
 	_beacon.light_color = Color("ff2a20") if jammed else Color("ff9020")
 	for wl in _warn_lights:
+		if wl[0] == null:
+			wl[1].light_energy = (2.0 + load * 2.5 + randf() * 0.4) if Game.power_on else 0.0
+			continue
 		var flick := 1.0
 		if jammed:
 			flick = 1.0 if fmod(_time, 0.5) < 0.25 else 0.0
@@ -350,6 +445,7 @@ func _process(delta: float) -> void:
 		wl[1].light_color = Color("ff2020") if jammed else Color("ff8a30")
 	_shake = lerpf(_shake, load if on else 0.0, delta * 4.0)
 	_body_root.position = Vector3(sin(_time * 37.0), sin(_time * 53.0), 0) * 0.012 * _shake
+	_pit_check()
 	_hum.volume_db = lerpf(_hum.volume_db, -4.0 if on else -60.0, delta * 2.0)
 	_load_snd.volume_db = lerpf(_load_snd.volume_db, (-14.0 + load * 10.0) if on and not slots.is_empty() else -60.0, delta * 6.0)
 	_hum.pitch_scale = 0.9 + 0.15 * load + 0.1 * minf(2.0, Game.stats["grind_speed"] - 1.0) * 0.5
@@ -364,7 +460,7 @@ func _finish(s: Dictionary) -> void:
 	Game.state["processed"] += 1
 	processed.emit(id, value)
 	_popup("+" + Game.money_str(value), ItemDB.rarity_color(id))
-	Sfx.play_at("crunch", global_position + Vector3(0, 1, 2), -6.0, 0.2)
+	Sfx.play_at("crunch", global_position + Vector3(0, -1, 0.5), -4.0, 0.2)
 	if ItemDB.rarity_index(id) >= 2:
 		Sfx.play_at("cash", global_position + Vector3(0, 1, 2), -2.0, 0.0)
 	# small chance of a jam on every processed item
@@ -375,7 +471,7 @@ func _popup(text: String, color: Color) -> void:
 	var l := MF.label(text, 72, color, 10)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.position = Vector3(randf_range(-1.0, 1.0), 2.0, 2.4)
+	l.position = Vector3(randf_range(-1.0, 1.0), 1.0, PIT.position.y + PIT.size.y / 2.0 + 0.5)
 	add_child(l)
 	var tw := create_tween()
 	tw.set_parallel(true)

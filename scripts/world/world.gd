@@ -298,9 +298,18 @@ func _build_chute() -> void:
 func _build_platform() -> void:
 	var r := PLATFORM
 	var center := Vector3(r.position.x + r.size.x / 2.0, -3.0, r.position.y + r.size.y / 2.0)
-	_wall(Vector3(r.size.x, 6.0, r.size.y), center, MF.concrete())
-	# steel deck plates & hazard edging
-	add_child(MF.box(Vector3(r.size.x - 0.4, 0.04, r.size.y - 0.4), MF.metal(), Vector3(center.x, 0.02, center.z)))
+	# the deck is solid concrete with a hole cut in it for the shredder pit
+	var hole := Rect2(Grinder.PIT.position, Grinder.PIT.size)
+	var pieces := [
+		Rect2(r.position.x, r.position.y, hole.position.x - r.position.x, r.size.y),
+		Rect2(hole.end.x, r.position.y, r.end.x - hole.end.x, r.size.y),
+		Rect2(hole.position.x, r.position.y, hole.size.x, hole.position.y - r.position.y),
+		Rect2(hole.position.x, hole.end.y, hole.size.x, r.end.y - hole.end.y),
+	]
+	for pc in pieces:
+		var pcen := Vector3(pc.position.x + pc.size.x / 2.0, -3.0, pc.position.y + pc.size.y / 2.0)
+		_wall(Vector3(pc.size.x, 6.0, pc.size.y), pcen, MF.concrete())
+		add_child(MF.box(Vector3(pc.size.x - 0.05, 0.04, pc.size.y - 0.05), MF.metal(), Vector3(pcen.x, 0.02, pcen.z)))
 	for e in [[Vector3(r.size.x, 0.06, 0.4), Vector3(center.x, 0.03, r.position.y + 0.2)], [Vector3(r.size.x, 0.06, 0.4), Vector3(center.x, 0.03, r.end.y - 0.2)],
 			[Vector3(0.4, 0.06, r.size.y), Vector3(r.position.x + 0.2, 0.03, center.z)], [Vector3(0.4, 0.06, r.size.y), Vector3(r.end.x - 0.2, 0.03, center.z)]]:
 		add_child(MF.box(e[0], MF.hazard(), e[1]))
@@ -379,14 +388,16 @@ func _railing(a: Vector3, b: Vector3) -> void:
 func _build_processing_area() -> void:
 	grinder = Grinder.new()
 	add_child(grinder)
-	add_obstacle(Vector3(0, 0, -1), 4.2)
+	add_obstacle(Vector3(0, 0, 0.5), 3.2)
+	add_obstacle(Vector3(-4.3, 0, 0.5), 1.8)
+	add_obstacle(Vector3(0, 0, -4.6), 3.0)
 	storage = StorageBin.new()
 	storage.position = Vector3(7, 0, 5)
 	add_child(storage)
 	add_obstacle(storage.position, 1.8)
 	conveyor = Conveyor.new()
 	add_child(conveyor)
-	conveyor.setup(grinder, storage, Vector3(5.6, 1.3, 4.3), Vector3(1.0, 1.9, 2.2))
+	conveyor.setup(grinder, storage, Vector3(5.6, 1.3, 4.3), Vector3(1.2, 1.6, 1.0))
 	generator = GeneratorShed.new()
 	generator.position = Vector3(-13, 0, -1)
 	add_child(generator)
@@ -418,8 +429,8 @@ func _build_processing_area() -> void:
 	# warning signs around the processing area
 	var signs := [
 		["DANGER\nMOVING MACHINERY", Vector3(-4.5, 0, 5.5), 0.3],
-		["BIOHAZARD\nWASTE PROCESSING", Vector3(5, 0, -6), PI],
-		["NO SMOKING\nOXYGEN IN USE", Vector3(-7, 0, -4), PI / 2],
+		["BIOHAZARD\nWASTE PROCESSING", Vector3(9, 0, -3), PI],
+		["NO SMOKING\nOXYGEN IN USE", Vector3(-9.5, 0, -5), PI / 2],
 	]
 	for s in signs:
 		var post := MF.box(Vector3(0.08, 1.6, 0.08), MF.metal(), s[1] + Vector3(0, 0.8, 0))

@@ -8,8 +8,9 @@ extends Node3D
 ## bag, or throw into the grinder, and the column (and your footing) drops one layer.
 ## The deeper you dig below the original surface, the better the finds.
 ##
-## Rendering: the top objects of every column are drawn with chunked MultiMeshes,
-## over a dark mass of compacted junk. Collision is one HeightMapShape3D.
+## Rendering: there is no dirt. The top objects of every column, plus the layers under
+## them wherever a slope or a dug hole exposes them, are drawn with chunked MultiMeshes.
+## What is left between objects is plain shadow. Collision is one HeightMapShape3D.
 
 const X0 := -62
 const Z0 := -98
@@ -18,7 +19,8 @@ const D := 157          # columns along z (z = Z0 + j)
 const LAYER := 0.5      # height of one layer of objects
 const BASE := -30.0     # y of the bottom of every stack (you will not reach it)
 const CHUNK := 25
-const SLOTS := 3        # visible objects per column (top, under, filler)
+const SLOTS := 6        # objects drawn per column: top, two fillers, and 3 layers below
+const DEEP_SLOTS := 3   # the layers below the top only show where a slope exposes them
 const VIS_RANGE := 75.0
 
 var world: Node
@@ -69,7 +71,11 @@ func build(height_fn: Callable) -> void:
 	_body.add_child(cs)
 	add_child(_body)
 	# visuals
-	_mass_mat = MF.textured("junkmass", MF.noise_tex("junkmass", 91, 0.09, [Color("120e0c"), Color("2a1614"), Color("1e1c18"), Color("3a2a1a"), Color("181a1c"), Color("2a2420")], 256, 3), 0.5, 0.95)
+	# no dirt: the gaps between objects are just deep shadow
+	_mass_mat = StandardMaterial3D.new()
+	_mass_mat.albedo_color = Color(0.012, 0.01, 0.009)
+	_mass_mat.roughness = 1.0
+	_mass_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_build_slots()
 	for cj in _chunk_rows():
 		for ci in _chunk_cols():
@@ -116,6 +122,17 @@ func lock_area(x: float, z: float, r: float) -> void:
 					locked[j * W + i] = 1
 
 # ---------------- visible objects ----------------
+## Lowest surface among the 4 neighbours: anything above it on this column is exposed.
+func _min_neighbor(c: int) -> float:
+	var i := c % W
+	var j := c / W
+	var m := surface_of(c)
+	if i > 0: m = minf(m, surface_of(c - 1))
+	if i < W - 1: m = minf(m, surface_of(c + 1))
+	if j > 0: m = minf(m, surface_of(c - W))
+	if j < D - 1: m = minf(m, surface_of(c + W))
+	return m
+
 func _slot_xform(c: int, s: int) -> Transform3D:
 	var k := cnt[c]
 	var r := RandomNumberGenerator.new()
@@ -125,19 +142,24 @@ func _slot_xform(c: int, s: int) -> Transform3D:
 	var kind: String = _kind_list[_slot_kind[c * SLOTS + s]]
 	var sz: Vector2 = JunkKit.SIZE[kind]
 	var top := BASE + k * LAYER
-	var sc := r.randf_range(1.0, 1.45) if s < 2 else r.randf_range(0.8, 1.1)
-	var basis := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.45, 0.45)) * Basis(Vector3.FORWARD, r.randf_range(-0.45, 0.45))
+	var sc := r.randf_range(1.1, 1.6)
+	var basis := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.5, 0.5)) * Basis(Vector3.FORWARD, r.randf_range(-0.5, 0.5))
 	if kind in ["cylinder", "drum", "jug"] and r.randf() < 0.75:
 		basis = basis * Basis(Vector3.FORWARD, PI / 2)
-	basis = basis.scaled(Vector3.ONE * sc)
-	var jit := Vector3(r.randf_range(-0.3, 0.3), 0, r.randf_range(-0.3, 0.3))
+	var jit := Vector3(r.randf_range(-0.35, 0.35), 0, r.randf_range(-0.35, 0.35))
 	var y := top - sz.y * sc * 0.55
-	if s == 1:
-		y -= LAYER * 1.1
-		jit *= 1.6
-	elif s == 2:
-		y = top - sz.y * sc * 0.3
-		jit = Vector3(r.randf_range(-0.5, 0.5), 0, r.randf_range(-0.5, 0.5))
+	if s == 1 or s == 2:
+		# fillers wedged between the top objects so nothing shows through
+		y = top - sz.y * sc * 0.45 - r.randf_range(0.0, 0.2)
+		jit = Vector3(r.randf_range(-0.55, 0.55), 0, r.randf_range(-0.55, 0.55))
+	elif s >= SLOTS - DEEP_SLOTS:
+		var layer := s - (SLOTS - DEEP_SLOTS) + 1
+		y = top - layer * LAYER - sz.y * sc * 0.5
+		jit *= 1.5
+		# only visible where a slope or a hole exposes this layer
+		if y + sz.y * sc * 0.6 < _min_neighbor(c) - 0.05:
+			return Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(X0 + i, y, Z0 + j))
+	basis = basis.scaled(Vector3.ONE * sc)
 	return Transform3D(basis, Vector3(X0 + i, y, Z0 + j) + jit)
 
 func _slot_color(c: int, s: int) -> Color:
@@ -203,10 +225,20 @@ func _build_slots() -> void:
 		_chunks[cj * _chunk_cols() + ci] = {"mm": mms, "mass": null}
 
 func _refresh_column(c: int) -> void:
+	_refresh_one(c)
+	var i := c % W
+	var j := c / W
+	for n in [c - 1 if i > 0 else -1, c + 1 if i < W - 1 else -1, c - W if j > 0 else -1, c + W if j < D - 1 else -1]:
+		if n >= 0:
+			_refresh_one(n, true)
+
+func _refresh_one(c: int, deep_only := false) -> void:
 	var ci := (c % W) / CHUNK
 	var cj := (c / W) / CHUNK
 	var ch: Dictionary = _chunks[cj * _chunk_cols() + ci]
 	for s in SLOTS:
+		if deep_only and s < SLOTS - DEEP_SLOTS:
+			continue
 		var sl := c * SLOTS + s
 		var mm: MultiMesh = ch["mm"][_slot_kind[sl]]
 		mm.set_instance_transform(_slot_idx[sl], _slot_xform(c, s))
@@ -232,10 +264,10 @@ func _rebuild_mass(ci: int, cj: int) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in range(j0, j1):
 		for i in range(i0, i1):
-			var p00 := Vector3(X0 + i, _heights[j * W + i] - 0.35, Z0 + j)
-			var p10 := Vector3(X0 + i + 1, _heights[j * W + i + 1] - 0.35, Z0 + j)
-			var p01 := Vector3(X0 + i, _heights[(j + 1) * W + i] - 0.35, Z0 + j + 1)
-			var p11 := Vector3(X0 + i + 1, _heights[(j + 1) * W + i + 1] - 0.35, Z0 + j + 1)
+			var p00 := Vector3(X0 + i, _heights[j * W + i] - 0.55, Z0 + j)
+			var p10 := Vector3(X0 + i + 1, _heights[j * W + i + 1] - 0.55, Z0 + j)
+			var p01 := Vector3(X0 + i, _heights[(j + 1) * W + i] - 0.55, Z0 + j + 1)
+			var p11 := Vector3(X0 + i + 1, _heights[(j + 1) * W + i + 1] - 0.55, Z0 + j + 1)
 			for v in [p00, p10, p11, p00, p11, p01]:
 				st.add_vertex(v)
 	st.generate_normals()
