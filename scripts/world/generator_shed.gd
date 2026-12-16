@@ -28,6 +28,7 @@ func _ready() -> void:
 	_hum.unit_size = 3.0
 	_hum.max_distance = 30.0
 	_hum.volume_db = -6.0
+	_hum.bus = "SFX"
 	add_child(_hum)
 	_hum.play()
 	_add_unit()  # base generator

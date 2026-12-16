@@ -135,6 +135,36 @@ func run() -> void:
 	check(frozen.size() == 4 and not frozen.has("cure"), "cryogenic dewar yields 4 finds and never the cure")
 	field.set_view_range(50.0)
 	field.set_view_range(75.0)
+
+	print("== settings / unstuck")
+	Settings.set_v("fov", 90.0)
+	check(is_equal_approx(player.camera.fov, 90.0), "FOV setting reaches the camera")
+	Settings.set_v("view_range", 50.0)
+	check(is_equal_approx(field.view_range, 50.0), "render distance setting reaches the junk field")
+	Settings.set_v("vol_sfx", 0.0)
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "effects volume 0 mutes the SFX bus")
+	Settings.set_v("shadows", 0)
+	check(get_tree().root.positional_shadow_atlas_size == 0, "shadows off empties the shadow atlas")
+	Settings.set_v("ssao", false)
+	check(not main._env.ssao_enabled, "SSAO toggle reaches the environment")
+	var gkey := InputEventKey.new()
+	gkey.physical_keycode = KEY_G
+	Settings.rebind("flashlight", gkey)
+	check(Settings.bind_label("flashlight") == "G", "flashlight rebound to G")
+	ui._sync_settings()
+	Settings.reset_defaults()
+	check(Settings.bind_label("flashlight") == "F" and is_equal_approx(player.camera.fov, 75.0) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "reset to defaults restores binds, FOV and audio")
+	# buried deep inside a junk mountain: unstuck puts you back on top
+	var sx := -40.0
+	var sz := 30.0
+	var stop: float = field.surface_at(sx, sz)
+	player.global_position = Vector3(sx, stop - 4.0, sz)
+	var dest: Vector3 = main.unstuck(player)
+	check(dest.y >= stop - 0.2 and Vector2(dest.x - sx, dest.z - sz).length() < 6.0, "unstuck lifts you out of the junk (%.1f -> %.1f, surface %.1f)" % [stop - 4.0, dest.y, stop])
+	await frames(10)
+	check(player.global_position.y >= stop - 1.0, "you stay on top after unstuck")
+	main.unstuck(player, true)
+	check(player.global_position.distance_to(main.SPAWN) < 0.5, "return to platform goes to spawn")
 	var mound_c := field.col_at(main.CHUTE.x, main.CHUTE.z - 4.0)
 	var mound0 := field.cnt[mound_c]
 	field.pile_on(Vector3(main.CHUTE.x, 0, main.CHUTE.z - 4.0), 9.0, 6)

@@ -17,6 +17,8 @@ var hand_l: Node3D
 var hand_r: Node3D
 var flashlight: SpotLight3D
 var mouse_sens := 0.0022
+var _invert_y := false
+var _head_bob := true
 var stamina := 1.0
 
 var _pitch := 0.0
@@ -64,6 +66,8 @@ func _ready() -> void:
 	camera.far = 400.0
 	head.add_child(camera)
 	camera.current = true
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
 	flashlight = SpotLight3D.new()
 	flashlight.light_color = Color("fff0d0")
 	flashlight.light_energy = 3.0
@@ -185,12 +189,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_inspect_node.rotate_x(event.relative.y * 0.01)
 			return
 		rotate_y(-event.relative.x * mouse_sens)
-		_pitch = clampf(_pitch - event.relative.y * mouse_sens, -1.45, 1.45)
+		_pitch = clampf(_pitch - event.relative.y * mouse_sens * (-1.0 if _invert_y else 1.0), -1.45, 1.45)
 		head.rotation.x = _pitch
 		_sway += event.relative * 0.0004
 	if event.is_action_pressed("flashlight"):
 		flashlight.visible = not flashlight.visible
 		Sfx.play("click", -6.0)
+
+func _apply_settings() -> void:
+	mouse_sens = float(Settings.get_v("mouse_sens"))
+	_invert_y = Settings.get_v("invert_y")
+	_head_bob = Settings.get_v("head_bob")
+	camera.fov = float(Settings.get_v("fov"))
 
 func frozen() -> bool:
 	return ui != null and ui.is_modal()
@@ -227,8 +237,9 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("footstep", -8.0 + (2.0 if sprinting else 0.0), 0.15)
 	else:
 		_bob_t = lerpf(_bob_t, roundf(_bob_t / PI) * PI, delta * 5.0)
-	head.position.y = 1.65 + sin(_bob_t * 2.0) * 0.035 * minf(1.0, hv / 4.0)
-	head.position.x = cos(_bob_t) * 0.025 * minf(1.0, hv / 4.0)
+	var bob_amt := minf(1.0, hv / 4.0) * (1.0 if _head_bob else 0.0)
+	head.position.y = 1.65 + sin(_bob_t * 2.0) * 0.035 * bob_amt
+	head.position.x = cos(_bob_t) * 0.025 * bob_amt
 	# keep inside the map
 	global_position.x = clampf(global_position.x, -61.0, 61.0)
 	global_position.z = clampf(global_position.z, -49.0, 57.0)

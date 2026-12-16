@@ -304,6 +304,7 @@ func _build() -> void:
 	_hum.unit_size = 6.0
 	_hum.max_distance = 70.0
 	_hum.volume_db = -4.0
+	_hum.bus = "SFX"
 	_hum.position = Vector3(cx, -1.0, cz)
 	add_child(_hum)
 	_hum.play()
@@ -312,6 +313,7 @@ func _build() -> void:
 	_load_snd.unit_size = 5.0
 	_load_snd.max_distance = 60.0
 	_load_snd.volume_db = -60.0
+	_load_snd.bus = "SFX"
 	_load_snd.position = Vector3(cx, -1.5, cz)
 	add_child(_load_snd)
 	_load_snd.play()

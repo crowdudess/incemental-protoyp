@@ -22,6 +22,10 @@ func _ready() -> void:
 	main.ui._start_game()
 	await _wait(1.0)
 	var p: Player = main.player
+	if args.size() > 1 and args[1] == "menu":
+		await _menu_shots(out)
+		get_tree().quit()
+		return
 	await _shot(out + "/01_spawn_grinder.png", Vector3(0, 0.2, 15), 0.0, -0.05)
 	await _shot(out + "/02_intake.png", Vector3(-0.8, 0.2, 4.6), 0.1, -0.75)
 	var w = get_tree().current_scene
@@ -74,6 +78,7 @@ func _ready() -> void:
 	main.ui.open_terminal()
 	await _shot(out + "/05_terminal.png", Vector3(-4.5, 0.2, 11), 0.0, -0.1, false)
 	main.ui._close_all()
+	await _menu_shots(out)
 	# late game: everything bought
 	Game.state["money"] = 1e12
 	for i in 60:
@@ -97,6 +102,15 @@ func _ready() -> void:
 
 func _wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
+
+## The pause menu: the Graphics and Controls tabs.
+func _menu_shots(out: String) -> void:
+	main.ui._toggle_pause()
+	main.ui._pause_tabs.current_tab = 1
+	await _shot(out + "/05b_settings.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._pause_tabs.current_tab = 2
+	await _shot(out + "/05c_controls.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._toggle_pause()
 
 func _shot(path: String, pos: Vector3, yaw: float, pitch: float, move := true) -> void:
 	var p: Player = main.player

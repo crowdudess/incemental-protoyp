@@ -26,7 +26,7 @@ dig 6 m below the original surface and you break into the **sealed biohazard lay
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
-| ![Deep hole into the sealed layer](docs/07_deep_hole.png) | |
+| ![Deep hole into the sealed layer](docs/07_deep_hole.png) | ![Settings menu](docs/05b_settings.png) |
 
 ---
 
@@ -59,7 +59,30 @@ runtime, so the repo is pure code.
 | Tab / I | Inventory (inspect or drop items) |
 | F | Flashlight |
 | **Hold E** on a sealed container | Open it: unzip a body bag, cut open a sharps bin, break the seal on a transplant cooler, unclamp a cryogenic dewar |
-| Esc | Pause menu (volume, sensitivity, junk draw distance, save, wipe) |
+| Esc | Pause menu: settings, **Unstuck**, return to platform, save, wipe, quit |
+
+All keys can be rebound in **Esc → Settings → Controls**.
+
+### Pause menu and settings
+
+Settings are saved to `user://settings.cfg`, separate from your save, so wiping a run keeps
+them. **Reset to defaults** puts everything back.
+
+- **Unstuck** puts you back on top of whatever is under you: the junk, a prop or the deck.
+  It looks in a widening ring for a spot with headroom, and drops anything you're holding.
+  **Return to platform** takes you back to the start.
+- **Audio**: master, effects and ambience volume (separate audio buses), and mute when the
+  window loses focus
+- **Graphics**:
+  - window mode (windowed, borderless or exclusive fullscreen), V-Sync, frame-rate limit
+  - render resolution (FSR upscaling below 100%)
+  - anti-aliasing (off, FXAA, MSAA 2x/4x, TAA)
+  - shadow quality (off, low, medium, high)
+  - junk render distance, field of view, brightness
+  - SSAO, glow and volumetric fog toggles, FPS counter
+- **Controls**: mouse sensitivity, invert Y, head bob, and rebinding for every action
+  (keyboard or mouse buttons)
+- **Interface**: show or hide the HUD, the key hints and the crosshair
 
 ---
 
@@ -186,6 +209,7 @@ project.godot
 scenes/main.tscn              # a single Node3D running world.gd
 scripts/
   autoload/game.gd            # "Game": state, economy, loot rolls, cure odds, prestige, save/load
+  autoload/settings.gd        # "Settings": options, audio buses, key binds (user://settings.cfg)
   autoload/sfx.gd             # "Sfx": procedural audio synthesis (ambience, machinery, one-shots)
   data/item_db.gd             # material catalogue (weight, value, rarity, category, description)
   data/upgrade_db.gd          # upgrade catalogue + compute_stats()
@@ -239,6 +263,8 @@ The smoke test drives the real game:
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer
   needs Deep Clearance
 - grabbing and throwing into the shredder, suction, falling into the pit
+- settings reaching the game (FOV, render distance, audio buses, shadows, SSAO), key
+  rebinding and reset, Unstuck and Return to platform
 - opening sealed containers (body bags spill organs, dewars never give the cure)
 - the cure odds and the ending
 - the save/load roundtrip

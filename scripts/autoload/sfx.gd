@@ -16,7 +16,7 @@ func _ready() -> void:
 	_build_all()
 	for i in 12:
 		var p := AudioStreamPlayer.new()
-		p.bus = "Master"
+		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
 	_start_ambient("rain", -14.0)
@@ -60,6 +60,7 @@ func play_at(name: String, pos: Vector3, volume_db := 0.0, pitch_var := 0.08, ma
 	p.stream = streams[name]
 	p.volume_db = volume_db
 	p.max_distance = max_dist
+	p.bus = "SFX"
 	p.unit_size = 4.0
 	p.pitch_scale = 1.0 + rng.randf_range(-pitch_var, pitch_var)
 	scene.add_child(p)
@@ -71,6 +72,7 @@ func _start_ambient(name: String, db: float) -> void:
 	var p := AudioStreamPlayer.new()
 	p.stream = streams[name]
 	p.volume_db = db
+	p.bus = "Ambience"
 	add_child(p)
 	p.play()
 	_ambient[name] = p

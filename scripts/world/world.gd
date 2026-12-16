@@ -50,6 +50,7 @@ func _ready() -> void:
 	Game.power_on = true
 	Game.loot_boost = 1.0
 	_setup_input()
+	Settings.apply_binds()
 	_build_environment()
 	_build_terrain()
 	_build_cave()
@@ -85,6 +86,8 @@ func _ready() -> void:
 	events = EventDirector.new()
 	events.world = self
 	add_child(events)
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
 	Game.stats_changed.connect(_on_stats)
 	Game.upgrade_bought.connect(_on_upgrade)
 	_on_stats()
@@ -894,6 +897,56 @@ func _process(delta: float) -> void:
 	if _save_t > 20.0:
 		_save_t = 0.0
 		Game.save_game()
+
+## Graphics options that live on the environment and the junk field.
+func _apply_settings() -> void:
+	_env.ssao_enabled = Settings.get_v("ssao")
+	_env.glow_enabled = Settings.get_v("glow")
+	_env.volumetric_fog_enabled = Settings.get_v("vol_fog")
+	_env.tonemap_exposure = 1.2 * float(Settings.get_v("brightness"))
+	if field:
+		field.set_view_range(float(Settings.get_v("view_range")))
+
+const SPAWN := Vector3(0, 0.2, 15)
+
+## Pause-menu "Unstuck": drops whatever you hold and puts you back on top of whatever is
+## under you. On the platform (or if nothing is found) you go back to the spawn point.
+## Returns where you ended up.
+func unstuck(body: CharacterBody3D, to_spawn := false) -> Vector3:
+	if body is Player:
+		body.release_held(Vector3.ZERO)
+	body.velocity = Vector3.ZERO
+	var p := body.global_position
+	p.x = clampf(p.x, -60.0, 60.0)
+	p.z = clampf(p.z, -48.0, 56.0)
+	var dest := SPAWN
+	if not to_spawn and _platform_dist(p.x, p.z) > 1.5:
+		var top := maxf(field.surface_at(p.x, p.z), p.y)
+		var space := get_world_3d().direct_space_state
+		var excl: Array[RID] = [body.get_rid()]
+		# try right here first, then a widening ring around you
+		for r in [0.0, 1.5, 3.0, 5.0]:
+			var n := 1 if r == 0.0 else 8
+			var found := false
+			for i in n:
+				var a := TAU * i / n
+				var q := Vector3(p.x + cos(a) * r, 0, p.z + sin(a) * r)
+				var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, top + 6.0, q.z), Vector3(q.x, JunkField.BASE - 1.0, q.z), 1, excl)
+				var hit: Dictionary = space.intersect_ray(ray)
+				if hit.is_empty() or hit["normal"].y < 0.6:
+					continue
+				var spot: Vector3 = hit["position"] + Vector3(0, 0.15, 0)
+				# room to stand: nothing solid in the 1.8 m above the spot
+				var up := PhysicsRayQueryParameters3D.create(spot + Vector3(0, 0.05, 0), spot + Vector3(0, 1.9, 0), 1, excl)
+				if not space.intersect_ray(up).is_empty():
+					continue
+				dest = spot
+				found = true
+				break
+			if found:
+				break
+	body.global_position = dest
+	return dest
 
 ## A heightmap only stops you from above: if junk piles up over you (a chute load lands
 ## on you, or you get shoved into a steep wall), lift you back out on top of it.

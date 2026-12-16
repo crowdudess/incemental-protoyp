@@ -106,6 +106,7 @@ func _label(text: String, size := 16, color := C_TEXT) -> Label:
 # ================= HUD =================
 func _build_hud() -> void:
 	var tl := PanelContainer.new()
+	_hud_panel = tl
 	tl.position = Vector2(16, 16)
 	tl.custom_minimum_size = Vector2(300, 0)
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -189,6 +190,12 @@ func _build_hud() -> void:
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position = Vector2(16, -28)
 	_root.add_child(hint)
+	_hint_lbl = hint
+	_fps_lbl = _label("", 13, Color("9ad070"))
+	_fps_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_fps_lbl.position = Vector2(-110, -28)
+	_fps_lbl.visible = false
+	_root.add_child(_fps_lbl)
 
 func set_prompt(text: String) -> void:
 	if _prompt.text != text:
@@ -256,7 +263,10 @@ func _process(delta: float) -> void:
 		warn = "LAB FINDINGS: x2 VALUE  %ds" % int(Game.value_buff)
 	_power_warn.text = warn
 	_power_warn.visible = warn != "" and fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.7
-	_crosshair.visible = not is_modal() and not _inspect_panel.visible
+	_crosshair.visible = not is_modal() and not _inspect_panel.visible and Settings.get_v("show_crosshair")
+	_unstuck_cd = maxf(0.0, _unstuck_cd - delta)
+	if _fps_lbl.visible:
+		_fps_lbl.text = "%d FPS" % Engine.get_frames_per_second()
 	_refresh_t -= delta
 	if _refresh_t <= 0.0:
 		_refresh_t = 0.25
@@ -280,6 +290,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_inspect()
 			get_viewport().set_input_as_handled()
 		return
+	if _rebinding != "":
+		return
 	if event.is_action_pressed("pause"):
 		if _term_panel.visible or _inv_panel.visible:
 			_close_all()
@@ -301,6 +313,8 @@ func _close_all() -> void:
 	_inv_panel.visible = false
 	_term_panel.visible = false
 	_pause_panel.visible = false
+	if _pause_dim:
+		_pause_dim.visible = false
 	Game.paused_world = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -638,62 +652,256 @@ func _close_inspect() -> void:
 		_play_ending()
 
 # ================= pause =================
+var _rebinding := ""
+var _bind_buttons := {}
+var _setting_ctrls := {}     # key -> [control, value label, formatter]
+var _unstuck_cd := 0.0
+var _hud_panel: Control
+var _hint_lbl: Label
+var _fps_lbl: Label
+var _pause_tabs: TabContainer
+var _pause_dim: ColorRect
+
 func _build_pause() -> void:
-	_pause_panel = _center_panel(Vector2(420, 460))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_pause_panel.add_child(v)
-	v.add_child(_label("PAUSED", 26, Color("e8d890")))
-	v.add_child(_label("The landfill waits. Nothing runs while you are away.", 12, C_DIM))
-	var resume := Button.new()
-	resume.text = "Resume"
-	resume.pressed.connect(_toggle_pause)
-	v.add_child(resume)
-	var save := Button.new()
-	save.text = "Save now"
-	save.pressed.connect(func(): Game.save_game(); Game.say("Progress saved.", C_GOOD))
-	v.add_child(save)
-	v.add_child(_label("Volume", 13, C_DIM))
-	var vol := HSlider.new()
-	vol.min_value = 0.0
-	vol.max_value = 1.0
-	vol.step = 0.05
-	vol.value = 0.8
-	vol.value_changed.connect(func(x): AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, x))))
-	AudioServer.set_bus_volume_db(0, linear_to_db(0.8))
-	v.add_child(vol)
-	v.add_child(_label("Mouse sensitivity", 13, C_DIM))
-	var sens := HSlider.new()
-	sens.min_value = 0.0005
-	sens.max_value = 0.006
-	sens.step = 0.0001
-	sens.value = 0.0022
-	sens.value_changed.connect(func(x): player.mouse_sens = x)
-	v.add_child(sens)
-	v.add_child(_label("Junk draw distance (lower = faster)", 13, C_DIM))
-	var dist := HSlider.new()
-	dist.min_value = 35.0
-	dist.max_value = 120.0
-	dist.step = 5.0
-	dist.value = JunkField.VIS_RANGE
-	dist.value_changed.connect(func(x): if world and world.field: world.field.set_view_range(x))
-	v.add_child(dist)
-	var wipe := Button.new()
-	wipe.text = "Wipe save (hold shift + click)"
-	wipe.pressed.connect(func():
+	_pause_dim = ColorRect.new()
+	_pause_dim.color = Color(0, 0, 0, 0.55)
+	_pause_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_dim.visible = false
+	_root.add_child(_pause_dim)
+	_pause_panel = _center_panel(Vector2(940, 620))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	_pause_panel.add_child(h)
+	# left: actions
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(230, 0)
+	left.add_theme_constant_override("separation", 8)
+	h.add_child(left)
+	left.add_child(_label("PAUSED", 28, Color("e8d890")))
+	var sub := _label("The pit waits. Nothing runs while you are away.", 12, C_DIM)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(sub)
+	left.add_child(HSeparator.new())
+	left.add_child(_menu_button("Resume", _toggle_pause))
+	left.add_child(_menu_button("Unstuck", func(): _do_unstuck(false)))
+	left.add_child(_menu_button("Return to platform", func(): _do_unstuck(true)))
+	left.add_child(_menu_button("Save now", func(): Game.save_game(); Game.say("Progress saved.", C_GOOD)))
+	left.add_child(HSeparator.new())
+	var wipe := _menu_button("Wipe save (hold Shift)", func():
 		if Input.is_key_pressed(KEY_SHIFT):
 			Game.wipe())
-	v.add_child(wipe)
-	var quit := Button.new()
-	quit.text = "Save & quit"
-	quit.pressed.connect(func(): Game.save_game(); get_tree().quit())
-	v.add_child(quit)
+	wipe.add_theme_color_override("font_color", C_BAD)
+	left.add_child(wipe)
+	left.add_child(_menu_button("Save & quit", func(): Game.save_game(); get_tree().quit()))
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(sp)
+	var tip := _label("Unstuck puts you back on top of the junk where you stand. Return to platform takes you back to the start.", 11, C_DIM)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(tip)
+	# right: settings tabs
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(right)
+	right.add_child(_label("SETTINGS", 18, Color("e8d890")))
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(tabs)
+	_pause_tabs = tabs
+	# audio
+	var au := _settings_tab(tabs, "Audio")
+	_slider_row(au, "Master volume", "vol_master", 0.0, 1.0, 0.05, _pct)
+	_slider_row(au, "Effects (grinder, digging, steps)", "vol_sfx", 0.0, 1.0, 0.05, _pct)
+	_slider_row(au, "Ambience (drone, wind, drips)", "vol_ambience", 0.0, 1.0, 0.05, _pct)
+	_check_row(au, "Mute when the window loses focus", "mute_unfocused")
+	# graphics
+	var gr := _settings_tab(tabs, "Graphics")
+	_option_row(gr, "Window", "window_mode", ["Windowed", "Borderless fullscreen", "Exclusive fullscreen"])
+	_check_row(gr, "V-Sync", "vsync")
+	_option_row(gr, "Frame rate limit", "max_fps", ["Unlimited", "30", "60", "120", "144", "240"], [0, 30, 60, 120, 144, 240])
+	_slider_row(gr, "Render resolution", "render_scale", 0.5, 1.0, 0.05, _pct)
+	_option_row(gr, "Anti-aliasing", "aa", ["Off", "FXAA", "MSAA 2x", "MSAA 4x", "TAA"])
+	_option_row(gr, "Shadows", "shadows", ["Off", "Low", "Medium", "High"])
+	_slider_row(gr, "Junk render distance", "view_range", 35.0, 120.0, 5.0, func(x): return "%d m" % int(x))
+	_slider_row(gr, "Field of view", "fov", 60.0, 110.0, 1.0, func(x): return "%d" % int(x))
+	_slider_row(gr, "Brightness", "brightness", 0.5, 2.0, 0.05, _pct)
+	_check_row(gr, "Ambient occlusion (SSAO)", "ssao")
+	_check_row(gr, "Glow / bloom", "glow")
+	_check_row(gr, "Volumetric fog", "vol_fog")
+	_check_row(gr, "Show FPS counter", "show_fps")
+	# controls
+	var co := _settings_tab(tabs, "Controls")
+	_slider_row(co, "Mouse sensitivity", "mouse_sens", 0.0005, 0.006, 0.0001, func(x): return "%.1f" % (x * 1000.0))
+	_check_row(co, "Invert mouse Y", "invert_y")
+	_check_row(co, "Head bob", "head_bob")
+	co.add_child(HSeparator.new())
+	co.add_child(_label("Key bindings: click one, then press a key or mouse button (Esc cancels)", 12, C_DIM))
+	for pair in Settings.REBINDABLE:
+		var row := _row(co, pair[1])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(200, 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var action: String = pair[0]
+		b.pressed.connect(func(): _start_rebind(action))
+		row.add_child(b)
+		_bind_buttons[action] = b
+	# interface
+	var it := _settings_tab(tabs, "Interface")
+	_check_row(it, "Show HUD", "show_hud")
+	_check_row(it, "Show key hints", "show_hints")
+	_check_row(it, "Show crosshair", "show_crosshair")
+	# footer
+	var foot := HBoxContainer.new()
+	right.add_child(foot)
+	var fl := _label("Settings save automatically.", 12, C_DIM)
+	fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(fl)
+	foot.add_child(_menu_button("Reset to defaults", func(): Settings.reset_defaults()))
+	Settings.changed.connect(_sync_settings)
+	_sync_settings()
+
+func _pct(x: float) -> String:
+	return "%d%%" % int(round(x * 100.0))
+
+func _menu_button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 34)
+	b.pressed.connect(cb)
+	return b
+
+func _settings_tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.name = title
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(sc)
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 10)
+	sc.add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_child(v)
+	return v
+
+func _row(parent: Control, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var l := _label(text, 14)
+	l.custom_minimum_size = Vector2(270, 0)
+	row.add_child(l)
+	return row
+
+func _slider_row(parent: Control, text: String, key: String, lo: float, hi: float, step: float, fmt: Callable) -> void:
+	var row := _row(parent, text)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(s)
+	var val := _label("", 14, Color("e8d890"))
+	val.custom_minimum_size = Vector2(64, 0)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(val)
+	s.value_changed.connect(func(x):
+		val.text = fmt.call(x)
+		Settings.set_v(key, x))
+	_setting_ctrls[key] = [s, val, fmt]
+
+func _check_row(parent: Control, text: String, key: String) -> void:
+	var row := _row(parent, text)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+	var c := CheckButton.new()
+	c.flat = true
+	c.focus_mode = Control.FOCUS_NONE
+	row.add_child(c)
+	c.toggled.connect(func(on): Settings.set_v(key, on))
+	_setting_ctrls[key] = [c, null, null]
+
+func _option_row(parent: Control, text: String, key: String, items: Array, values: Array = []) -> void:
+	var row := _row(parent, text)
+	var o := OptionButton.new()
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in items.size():
+		o.add_item(items[i], i)
+	row.add_child(o)
+	o.item_selected.connect(func(i): Settings.set_v(key, values[i] if values.size() > 0 else i))
+	_setting_ctrls[key] = [o, null, values]
+
+## Puts every control back in step with Settings (after loading, or a reset).
+func _sync_settings() -> void:
+	for key in _setting_ctrls:
+		var c = _setting_ctrls[key][0]
+		var val = Settings.get_v(key)
+		if c is HSlider:
+			c.set_value_no_signal(float(val))
+			_setting_ctrls[key][1].text = _setting_ctrls[key][2].call(float(val))
+		elif c is CheckButton:
+			c.set_pressed_no_signal(bool(val))
+		elif c is OptionButton:
+			var values: Array = _setting_ctrls[key][2]
+			var idx: int = values.find(val) if values.size() > 0 else int(val)
+			c.select(maxi(0, idx))
+	for action in _bind_buttons:
+		_bind_buttons[action].text = "Press a key..." if action == _rebinding else Settings.bind_label(action)
+	if _hud_panel:
+		_hud_panel.visible = Settings.get_v("show_hud")
+		_hint_lbl.visible = Settings.get_v("show_hints")
+		var k := func(a): return Settings.bind_label(a).to_upper()
+		_hint_lbl.text = "%s%s%s%s move  %s sprint  %s use/dig/bag  %s grab/throw  %s suck  %s fire tank  %s inventory  %s flashlight  ESC menu" % [
+			k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right"), k.call("sprint"),
+			k.call("interact"), _short(k.call("grab")), _short(k.call("suck")), k.call("shoot"), k.call("inventory"), k.call("flashlight")]
+		_fps_lbl.visible = Settings.get_v("show_fps")
+
+func _short(lbl: String) -> String:
+	return {"LEFT MOUSE": "LMB", "RIGHT MOUSE": "RMB", "MIDDLE MOUSE": "MMB"}.get(lbl, lbl)
+
+func _start_rebind(action: String) -> void:
+	_rebinding = action
+	_sync_settings()
+
+func _input(event: InputEvent) -> void:
+	if _rebinding == "":
+		return
+	var done := false
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode != KEY_ESCAPE:
+			Settings.rebind(_rebinding, event)
+		done = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index not in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		Settings.rebind(_rebinding, event)
+		done = true
+	if done:
+		_rebinding = ""
+		_sync_settings()
+		get_viewport().set_input_as_handled()
+
+func _do_unstuck(to_spawn: bool) -> void:
+	if world == null or player == null:
+		return
+	if _unstuck_cd > 0.0 and not to_spawn:
+		Game.say("Unstuck is recharging (%ds)." % ceili(_unstuck_cd), C_DIM)
+		return
+	world.unstuck(player, to_spawn)
+	_unstuck_cd = 0.0 if to_spawn else 3.0
+	_close_all()
+	Game.say("Back at the platform." if to_spawn else "Pulled yourself free.", C_GOOD)
 
 func _toggle_pause() -> void:
 	if _pause_panel.visible:
+		_rebinding = ""
 		_close_all()
 	else:
 		Game.paused_world = true
+		_sync_settings()
+		_pause_dim.visible = true
 		_show_modal(_pause_panel)
 
 # ================= title =================
