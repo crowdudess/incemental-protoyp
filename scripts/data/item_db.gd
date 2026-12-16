@@ -1,7 +1,7 @@
 class_name ItemDB
 extends RefCounted
 ## Material catalogue. Every system reads from this table; add new materials here.
-## weight: kg, value: base processing value ($), tier: 0 = open landfill, 1 = restricted cell.
+## weight: kg, value: base processing value ($), tier: 0 = top layers, 1 = sealed deep layer (6 m+ below the original surface).
 ## chance: relative drop weight. shape/color drive the procedural mesh (see MeshFactory).
 
 const RARITY_ORDER := ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
@@ -76,7 +76,7 @@ const ITEMS := {
 		"desc": "Frost still clings to the seams. The lock has been cut."},
 	"serumrack": {"name": "Serum Rack", "cat": "Research", "rarity": "epic", "weight": 1.5, "value": 380.0, "tier": 0, "shape": "vial", "color": Color("3ac0a0"), "chance": 0.3,
 		"desc": "Twelve slots. Eleven empty. The last vial is labeled only with a date."},
-	# ---- restricted cell exclusives ----
+	# ---- sealed deep layer exclusives ----
 	"biosample": {"name": "Quarantined Bio-Sample", "cat": "Biological", "rarity": "rare", "weight": 1.0, "value": 160.0, "tier": 1, "shape": "jar", "color": Color("3a8a3a"), "chance": 5.0,
 		"desc": "Triple-bagged and stamped LEVEL 4. The bags are breathing."},
 	"harddrive": {"name": "Patient Records Drive", "cat": "Research", "rarity": "rare", "weight": 0.8, "value": 190.0, "tier": 1, "shape": "box", "color": Color("2a2e30"), "chance": 4.0,

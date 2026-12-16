@@ -226,7 +226,7 @@ func _process(delta: float) -> void:
 			"  [LOW]" if st["power_ratio"] < 1.0 else ""]
 	_cure_bar.value = Game.cure_signal() * 100.0
 	var notes: int = Game.state["notes"].size()
-	_cure_lbl.text = "CURE SIGNAL  %d/%d notes%s" % [notes, LoreDB.NOTES.size(), "  - LOOK NORTH" if notes >= 3 and not st["restricted"] else ""]
+	_cure_lbl.text = "CURE SIGNAL  %d/%d notes%s" % [notes, LoreDB.NOTES.size(), "  - DIG DEEPER" if notes >= 3 and not st["restricted"] else ""]
 	if Game.state["cure_found"]:
 		_cure_lbl.text = "THE CURE - RECOVERED"
 	var warn := ""
@@ -516,7 +516,7 @@ func _refresh_records() -> void:
 	var s: Dictionary = Game.state
 	var t := int(s["play_time"])
 	var txt := "[b]OPERATION RECORDS[/b]\n"
-	txt += "Lifetime earnings: %s\nItems processed: %d\nPiles searched: %d   (restricted: %d)\nEvents survived: %d\nActive time: %dh %02dm %02ds\n" % [
+	txt += "Lifetime earnings: %s\nItems processed: %d\nPiles searched: %d   (deep: %d)\nEvents survived: %d\nActive time: %dh %02dm %02ds\n" % [
 		Game.money_str(s["lifetime"]), s["processed"], s["searches"], s["restricted_searches"], s["events"], t / 3600, (t / 60) % 60, t % 60]
 	var p: Dictionary = s["prestige"]
 	if int(p["runs"]) > 0:

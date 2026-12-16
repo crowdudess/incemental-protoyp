@@ -9,12 +9,15 @@ lamps. You dig through the junk, feed the finds to a giant rusting grinder, and 
 operation into an automated waste-processing empire, all while looking for the one syringe
 that could end a worldwide infection.
 
-This first version has **one playable zone**, Site 9 (The Pit), a single enclosed cavern:
+Everything happens in **one room**, The Pit, a single enclosed cavern:
 - the landing mound under the chute, where new loads crash down
-- junk dunes with the waste piles
-- a steel **processing platform** in the middle with everything you need (grinder, storage,
-  terminal, generator, sorting table, test-subject cell, maintenance office)
-- a catwalk north through a concrete wall into the **Restricted Cell**
+- mountains of stacked junk all around, every object of which you can dig out
+- a steel **processing platform** in the middle with everything you need (the shredder pit,
+  storage, terminal, generator, sorting table, test-subject cell, maintenance office)
+
+There are no other rooms or levels. The rarest waste isn't behind a door but **deep down**:
+dig 6 m below the original surface and you break into the **sealed biohazard layer**
+(needs the *Deep Clearance* upgrade). That is where the cure is.
 
 | | |
 | --- | --- |
@@ -23,7 +26,7 @@ This first version has **one playable zone**, Site 9 (The Pit), a single enclose
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
-| ![Restricted gate](docs/07_restricted_gate.png) | ![Restricted cell](docs/08_restricted_cell.png) |
+| ![Deep hole into the sealed layer](docs/07_deep_hole.png) | |
 
 ---
 
@@ -69,7 +72,7 @@ runtime, so the repo is pure code.
 5. **Upgrade** at the physical terminal. There are 31 upgrade lines with **489 tiers** in total,
    across Scavenging, Processing, Infrastructure and Automation.
 6. **Automate** with conveyors, sorters, intake chutes and hired workers.
-7. **Unlock the north gate** and dig in the Restricted Cell for the cure.
+7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
 
 ### Progression highlights
 
@@ -110,9 +113,9 @@ runtime, so the repo is pure code.
   Untested syringes never go into the grinder.
 - **Lore**: 12 classified documents tell the story of HB-9. Each one you recover strengthens
   the **Cure Signal**.
-- **The Cure** can only drop for *you* (not for workers), only in the Restricted Cell, and only
+- **The Cure** can only drop for *you* (not for workers), only in the sealed deep layer, and only
   after you have recovered at least 3 documents. It is extremely rare at first, and the odds
-  grow with documents read, detection gear and the number of restricted searches.
+  grow with documents read, detection gear and the number of deep-layer digs.
   - It looks exactly like the **Glowing Syringes** of the degraded HB-9 batch. Those pay out
     well and strengthen the cure signal, but they aren't the cure.
   - The only way to know is to test it on the subject. When the subject recovers, the ending
@@ -186,7 +189,7 @@ scripts/
   world/loose_item.gd         # physical items (RigidBody3D)
   world/grinder.gd            # the sunken shredder pit: hopper queue, cutters, chambers, jams
   world/grinder_panel.gd      # live status panel / jam clearing
-  world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd, north_gate.gd
+  world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd
   player/player.gd            # first-person controller, hands, carts, interaction, inspection
   workers/worker.gd, worker_manager.gd
   systems/events.gd           # random event director
@@ -221,6 +224,8 @@ The smoke test drives the real game:
 - buying all 489 upgrade tiers
 - automation earning money
 - every random event, with mechanics recovering from them
-- the north gate
+- digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer
+  needs Deep Clearance
+- grabbing and throwing into the shredder, suction, falling into the pit
 - the cure odds and the ending
 - the save/load roundtrip

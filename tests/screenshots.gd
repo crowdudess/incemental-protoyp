@@ -31,7 +31,7 @@ func _ready() -> void:
 	var peak := 0
 	for c in f.cnt.size():
 		var z := JunkField.Z0 + c / JunkField.W
-		if z > w.RESTRICT_Z + 10 and f.cnt[c] > f.cnt[peak]:
+		if f.cnt[c] > f.cnt[peak]:
 			peak = c
 	var pk := Vector3(JunkField.X0 + peak % JunkField.W, f.surface_of(peak), JunkField.Z0 + peak / JunkField.W)
 	var from := pk + (Vector3(0, 0, 15) - pk).normalized() * 22.0
@@ -71,11 +71,18 @@ func _ready() -> void:
 			Game.try_buy(u["id"])
 	for i in 40:
 		Game.state["storage"].append("gauze")
-	main.gate.open_gate(true)
 	await _wait(12.0)
 	await _shot(out + "/06_late_game.png", Vector3(9, 0.2, 16), 0.45, -0.12)
-	await _shot(out + "/07_restricted_gate.png", Vector3(0, 0.2, -36), 0.0, 0.02)
-	await _shot(out + "/08_restricted_cell.png", Vector3(-6, 0.3, -58), 2.6, -0.05)
+	# a deep hole dug down into the sealed layer
+	var hole := Vector3(-30, 0, 30)
+	var fld: JunkField = w.field
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			var hc := fld.col_at(hole.x + dx, hole.z + dz)
+			var depth := 14 - (absi(dx) + absi(dz)) * 2
+			for t in depth:
+				fld._take(hc)
+	await _shot(out + "/07_deep_hole.png", Vector3(hole.x, fld.surface_at(hole.x, hole.z + 3.6) + 0.3, hole.z + 3.6), 0.0, -0.95)
 	get_tree().quit()
 
 func _wait(t: float) -> void:

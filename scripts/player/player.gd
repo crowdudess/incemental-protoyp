@@ -231,8 +231,8 @@ func _physics_process(delta: float) -> void:
 	head.position.x = cos(_bob_t) * 0.025 * minf(1.0, hv / 4.0)
 	# keep inside the map
 	global_position.x = clampf(global_position.x, -61.0, 61.0)
-	global_position.z = clampf(global_position.z, -97.0, 57.0)
-	if global_position.y < -12.0:
+	global_position.z = clampf(global_position.z, -49.0, 57.0)
+	if global_position.y < JunkField.BASE - 6.0:
 		global_position = Vector3(0, 0.5, 14)
 		velocity = Vector3.ZERO
 	# the end of the intro fall

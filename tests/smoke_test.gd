@@ -113,6 +113,16 @@ func run() -> void:
 	for t in 3000:
 		luck_top += ItemDB.rarity_index(field._roll(col, false))
 	check(luck_deep > luck_top, "deeper digging finds rarer things (%.2f vs %.2f avg rarity)" % [luck_deep / 3000.0, luck_top / 3000.0])
+	var deep_c := field.col_at(-30, 30)
+	var deep_n0 := field.cnt[deep_c]
+	field.cnt[deep_c] = field.orig[deep_c] - int(JunkField.DEEP_TIER / JunkField.LAYER)
+	check(field.tier_of(deep_c) == 1, "6 m down you reach the sealed deep layer")
+	check(field.can_dig(deep_c) != "", "the sealed layer needs Deep Clearance")
+	player.global_position = Vector3(-30, field.surface_at(-30, 34) - 2.0, 34)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	await frames(3)
+	check(player.global_position.y > field.surface_at(-30, 34) - 0.7, "buried under junk, you get lifted back on top")
 	var mound_c := field.col_at(main.CHUTE.x, main.CHUTE.z - 4.0)
 	var mound0 := field.cnt[mound_c]
 	field.pile_on(Vector3(main.CHUTE.x, 0, main.CHUTE.z - 4.0), 9.0, 6)
@@ -200,8 +210,10 @@ func run() -> void:
 	check(Game.stats["auto_feed"], "auto feeder installed")
 	var w := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
 	check(w.workers["collector"].size() == 12, "12 collectors visible in world")
-	main.gate.interact(player)
-	check(main.gate.opened, "north gate opens with keycard")
+	check(field.can_dig(deep_c) == "", "Deep Clearance lets you dig into the sealed layer")
+	field.cnt[deep_c] = deep_n0
+	field._refresh_column(deep_c)
+	check(main.get_node_or_null("NorthGate") == null and not ("gate" in main), "one room: no gate or restricted cell")
 
 	print("== automation running")
 	Game.state["storage"] = []
@@ -222,12 +234,7 @@ func run() -> void:
 	check(Game.power_on, "mechanic restored power")
 	check(not g.jammed, "mechanic cleared jam")
 
-	print("== restricted cell & cure")
-	var rpile: GarbagePile = null
-	for p in get_tree().get_nodes_in_group("piles"):
-		if p.tier == 1:
-			rpile = p
-	check(rpile != null, "restricted piles exist")
+	print("== the deep layer & the cure")
 	check(Game.cure_chance() == 0.0, "no cure chance without notes")
 	for i in 3:
 		Game.reveal_next_note()

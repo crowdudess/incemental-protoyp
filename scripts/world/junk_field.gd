@@ -13,9 +13,9 @@ extends Node3D
 ## What is left between objects is plain shadow. Collision is one HeightMapShape3D.
 
 const X0 := -62
-const Z0 := -98
+const Z0 := -50
 const W := 125          # columns along x (one per metre, x = X0 + i)
-const D := 157          # columns along z (z = Z0 + j)
+const D := 109          # columns along z (z = Z0 + j)
 const LAYER := 0.5      # height of one layer of objects
 const BASE := -30.0     # y of the bottom of every stack (you will not reach it)
 const CHUNK := 25
@@ -24,7 +24,7 @@ const DEEP_SLOTS := 3   # the layers below the top only show where a slope expos
 const VIS_RANGE := 75.0
 
 var world: Node
-var restrict_z := -48.0
+const DEEP_TIER := 6.0   # metres dug below the original surface where the sealed layer starts
 
 var cnt := PackedInt32Array()      # layers per column
 var orig := PackedInt32Array()     # layers at the start (depth bonus reference)
@@ -166,8 +166,8 @@ func _slot_color(c: int, s: int) -> Color:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(c, s + 7, cnt[c]))
 	var shade := r.randf_range(0.55, 1.0)
-	if (c / W) + Z0 < restrict_z:
-		return Color(shade * 0.8, shade, shade * 0.8)
+	if depth_dug(c) >= DEEP_TIER:
+		return Color(shade * 0.75, shade, shade * 0.7)
 	return Color(shade, shade, shade)
 
 func _build_slots() -> void:
@@ -290,8 +290,9 @@ func _process(_delta: float) -> void:
 	_shape.map_data = _heights
 
 # ---------------- digging ----------------
+## Below DEEP_TIER metres of digging you reach the sealed layer: the good stuff, and the cure.
 func tier_of(c: int) -> int:
-	return 1 if Z0 + c / W < restrict_z else 0
+	return 1 if depth_dug(c) >= DEEP_TIER else 0
 
 func can_dig(c: int) -> String:
 	if locked[c] == 1:
@@ -299,7 +300,7 @@ func can_dig(c: int) -> String:
 	if cnt[c] <= 2:
 		return "Bedrock. Nothing left down here"
 	if tier_of(c) == 1 and not Game.stats["restricted"]:
-		return "Restricted waste. You need the keycard"
+		return "Sealed biohazard layer. You need Deep Clearance to dig further"
 	return ""
 
 func _kind_at(c: int) -> String:
@@ -333,6 +334,8 @@ func interact_prompt(player) -> String:
 		return "[color=#807060]%s[/color]" % why
 	var d := depth_dug(c)
 	var extra := ("  [color=#c0a060]%.1f m deep: better finds[/color]" % d) if d >= 1.0 else ""
+	if d >= DEEP_TIER:
+		extra = "  [color=#80ff90]SEALED LAYER, %.1f m deep: the good stuff[/color]" % d
 	return "[Hold E] Dig out the %s%s" % [_kind_label(_kind_at(c)), extra]
 
 func _kind_label(kind: String) -> String:
@@ -388,7 +391,7 @@ func interact(player) -> void:
 ## Workers dig too (no cure). Returns item ids.
 func worker_dig(pos: Vector3) -> Array:
 	var c := col_at(pos.x, pos.z)
-	if can_dig(c) != "":
+	if can_dig(c) != "" or (tier_of(c) == 1 and not Game.stats["hazmat"]):
 		return []
 	var out: Array = [_roll(c, false)]
 	if randf() < Game.stats["extra_find"] * 0.5:

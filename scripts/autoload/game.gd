@@ -180,7 +180,7 @@ func confirm_cure() -> void:
 	cure_found.emit()
 
 # ---------------- loot ----------------
-## tier 0 = open landfill, 1 = restricted cell. by_player: only the player can find the cure.
+## tier 0 = top layers, 1 = sealed deep layer. by_player: only the player can find the cure.
 func roll_loot(tier: int, luck: float, by_player: bool) -> String:
 	if by_player and tier == 1 and not state["cure_found"] and rng.randf() < cure_chance():
 		return "cure"
@@ -197,7 +197,7 @@ func roll_loot(tier: int, luck: float, by_player: bool) -> String:
 		if ri >= 2:
 			w *= luck * loot_boost * (1.0 + ri * 0.15 * (luck - 1.0))
 		if tier == 1 and ri <= 1:
-			w *= 0.35  # restricted cell is mostly the good stuff
+			w *= 0.35  # the deep layer is mostly the good stuff
 		pool.append([id, w])
 		total += w
 	var r := rng.randf() * total

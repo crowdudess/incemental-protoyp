@@ -2,25 +2,23 @@ extends Node3D
 ## Site 9 - THE PIT. An underground medical-waste dump. You were thrown down the disposal
 ## chute with the rest of the garbage and survived. Everything you need is on the steel
 ## platform in the middle; the rest is a cavern of junk you can walk on.
-## One continuous zone: the landing mound under the chute, the junk dunes with waste piles,
-## the central processing platform, and the Restricted Cell behind the north wall.
+## One room: the landing mound under the chute, mountains of junk all around, and the
+## central processing platform. The rarest waste is not behind a door but deep down:
+## dig 6 m below the surface to reach the sealed layer (Deep Clearance).
 
 const CAVE_X := 62.0
-const CAVE_Z_MIN := -98.0
+const CAVE_Z_MIN := -50.0
 const CAVE_Z_MAX := 58.0
 const CEILING := 32.0
-const RESTRICT_Z := -48.0
 const PLATFORM := Rect2(-20, -9, 36, 35)     # x, z, w, d  (top surface at y = 0)
 const MARGIN_Y := -1.6                        # junk level right around the platform
 const CHUTE := Vector3(0, 0, 41)              # chute centre (x, z)
-const CATWALK_HALF := 2.0
 const GRID := 1.0                             # terrain cell size (m)
 
 var grinder: Grinder
 var storage: StorageBin
 var generator: GeneratorShed
 var subject: TestSubject
-var gate: NorthGate
 var conveyor: Conveyor
 var player: Player
 var ui: Node
@@ -58,7 +56,7 @@ func _ready() -> void:
 	_build_platform()
 	_build_processing_area()
 	_build_starting_area()
-	_build_restricted_area()
+	_build_far_side()
 	_build_piles()
 	_build_lighting()
 	_build_big_props()
@@ -89,9 +87,6 @@ func _ready() -> void:
 	Game.stats_changed.connect(_on_stats)
 	Game.upgrade_bought.connect(_on_upgrade)
 	_on_stats()
-	if Game.stats["restricted"] and Game.state.get("gate_open", false):
-		gate.open_gate(true)
-		Game.state["gate_open"] = false  # re-flagged next frame so the navmesh re-bakes
 	if Game.state.get("intro_done", false):
 		Game.say("SITE 9 - THE PIT. Search the junk, feed the grinder, find the cure.", Color("d8c890"))
 
@@ -186,14 +181,7 @@ func _raw_height(x: float, z: float) -> float:
 	# a cleared apron around the platform so the ramps land
 	var pd := _platform_dist(x, z)
 	h = lerpf(MARGIN_Y, h, smoothstep(5.0, 14.0, pd))
-	# under the catwalk and at the restricted landing
-	if absf(x) < CATWALK_HALF + 3.0 and z < PLATFORM.position.y and z > -56.0:
-		h = minf(h, -2.6)
-	# keep the restricted wall unclimbable
-	h = minf(h, lerpf(2.0, 99.0, smoothstep(6.0, 16.0, absf(z - RESTRICT_Z))))
 	h = minf(h, CEILING - 7.0)
-	var rl := Vector2(x, z + 64.0).length()
-	h = lerpf(MARGIN_Y, h, smoothstep(5.0, 11.0, rl)) if z < -54.0 and absf(x) < 14.0 else h
 	return h
 
 func height_at(x: float, z: float) -> float:
@@ -207,7 +195,6 @@ func _build_terrain() -> void:
 	field = JunkField.new()
 	field.name = "JunkField"
 	field.world = self
-	field.restrict_z = RESTRICT_Z
 	add_child(field)
 	field.build(_raw_height)
 
@@ -257,7 +244,7 @@ func _build_cave() -> void:
 		add_child(r)
 	# concrete support pillars rising out of the junk
 	for p in [Vector3(-36, 0, 24), Vector3(36, 0, 24), Vector3(-36, 0, -26), Vector3(36, 0, -26),
-			Vector3(-30, 0, -76), Vector3(30, 0, -76), Vector3(0, 0, -30), Vector3(-24, 0, 46), Vector3(24, 0, 46)]:
+			Vector3(-30, 0, -42), Vector3(30, 0, -42), Vector3(0, 0, -30), Vector3(-24, 0, 46), Vector3(24, 0, 46)]:
 		var base := height_at(p.x, p.z) - 2.0
 		var len := CEILING - base
 		_wall(Vector3(2.2, len, 2.2), Vector3(p.x, base + len / 2.0, p.z), MF.concrete())
@@ -317,13 +304,13 @@ func _build_platform() -> void:
 	label.rotation.x = -PI / 2
 	label.position = Vector3(center.x, 0.06, r.end.y - 3.0)
 	add_child(label)
-	# exits: ramps south/east/west, catwalk north
-	var exits := [[Vector3(0, 0, r.end.y), Vector3(0, 0, 1)], [Vector3(r.end.x, 0, 8), Vector3(1, 0, 0)], [Vector3(r.position.x, 0, 4), Vector3(-1, 0, 0)]]
+	# exits: ramps on all four sides
+	var exits := [[Vector3(0, 0, r.end.y), Vector3(0, 0, 1)], [Vector3(r.end.x, 0, 8), Vector3(1, 0, 0)], [Vector3(r.position.x, 0, 4), Vector3(-1, 0, 0)], [Vector3(10, 0, r.position.y), Vector3(0, 0, -1)]]
 	for e in exits:
 		_ramp(e[0], e[1], 7.0, -MARGIN_Y + 0.05, 4.0)
 	# railings with gaps at the exits
-	_railing(Vector3(r.position.x, 0, r.position.y), Vector3(-CATWALK_HALF, 0, r.position.y))
-	_railing(Vector3(CATWALK_HALF, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
+	_railing(Vector3(r.position.x, 0, r.position.y), Vector3(7.8, 0, r.position.y))
+	_railing(Vector3(12.2, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
 	_railing(Vector3(r.position.x, 0, r.end.y), Vector3(-2.2, 0, r.end.y))
 	_railing(Vector3(2.2, 0, r.end.y), Vector3(r.end.x, 0, r.end.y))
 	_railing(Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, 5.8))
@@ -501,11 +488,9 @@ func _too_close(pos: Vector3, min_d: float) -> bool:
 	return false
 
 func _in_open(p: Vector3, pad := 0.0) -> bool:
-	if absf(p.x) > CAVE_X - 8.0 - pad or p.z > CAVE_Z_MAX - 8.0 - pad or p.z < RESTRICT_Z + 4.0 + pad:
+	if absf(p.x) > CAVE_X - 8.0 - pad or p.z > CAVE_Z_MAX - 8.0 - pad or p.z < CAVE_Z_MIN + 8.0 + pad:
 		return false
 	if _platform_dist(p.x, p.z) < 6.0 + pad:
-		return false
-	if absf(p.x) < CATWALK_HALF + 4.0 and p.z < PLATFORM.position.y:
 		return false
 	return true
 
@@ -516,7 +501,7 @@ func _build_piles() -> void:
 	r.seed = 4242
 	while placed < 0 and tries < 800:
 		tries += 1
-		var pos := Vector3(r.randf_range(-52, 52), 0, r.randf_range(RESTRICT_Z + 8, CAVE_Z_MAX - 10))
+		var pos := Vector3(r.randf_range(-52, 52), 0, r.randf_range(CAVE_Z_MIN + 10, CAVE_Z_MAX - 10))
 		if not _in_open(pos, 2.0) or _too_close(pos, 5.0):
 			continue
 		_spawn_pile(pos, r.randf_range(2.6, 4.6), 0)
@@ -524,7 +509,7 @@ func _build_piles() -> void:
 	tries = 0
 	while _expansion_piles.size() < 12 and tries < 800:
 		tries += 1
-		var pos := Vector3(r.randf_range(-54, 54), 0, r.randf_range(RESTRICT_Z + 6, CAVE_Z_MAX - 9))
+		var pos := Vector3(r.randf_range(-54, 54), 0, r.randf_range(CAVE_Z_MIN + 9, CAVE_Z_MAX - 9))
 		if not _in_open(pos, 1.0) or _too_close(pos, 4.5):
 			continue
 		var marker := MF.sign_board("FUTURE\nEXPANSION", 1.2, 0.6, Color("5a5a4a"), Color("1a1a14"))
@@ -533,86 +518,16 @@ func _build_piles() -> void:
 		_expansion_piles.append({"pos": pos, "radius": r.randf_range(3.0, 4.8), "marker": marker, "active": false})
 		obstacles.append([pos, 3.0])
 
-func _build_restricted_area() -> void:
-	# concrete wall across the cavern; the catwalk passes through the gate
-	var bottom := JunkField.BASE - 1.0
-	var wall_h := CEILING - bottom
-	var half := 4.0
-	var side_w := CAVE_X - half
-	_wall(Vector3(side_w, wall_h, 1.2), Vector3(-(half + side_w / 2.0), bottom + wall_h / 2.0, RESTRICT_Z), MF.concrete())
-	_wall(Vector3(side_w, wall_h, 1.2), Vector3(half + side_w / 2.0, bottom + wall_h / 2.0, RESTRICT_Z), MF.concrete())
-	_wall(Vector3(half * 2.0, -0.3 - bottom, 1.2), Vector3(0, (bottom - 0.3) / 2.0, RESTRICT_Z), MF.concrete())   # under the catwalk
-	_wall(Vector3(half * 2.0, CEILING - 4.5, 1.2), Vector3(0, (CEILING + 4.5) / 2.0, RESTRICT_Z), MF.concrete())  # above the gate
-	for i in 5:
-		var s := MF.sign_board("WARNING\nLEVEL 4 BIOHAZARD\nRESPIRATOR REQUIRED", 1.8, 1.0, Color("8a1a14"), Color("e8d8b0"))
-		s.position = Vector3(-48 + i * 24, 3.5, RESTRICT_Z + 0.65)
-		if absf(s.position.x) > 6.0:
-			add_child(s)
-	# catwalk from the platform to the gate and on into the cell
-	var z0 := PLATFORM.position.y
-	var z1 := -56.0
-	var len := z0 - z1
-	_wall(Vector3(CATWALK_HALF * 2.0, 0.3, len), Vector3(0, -0.15, (z0 + z1) / 2.0), MF.metal())
-	_railing(Vector3(-CATWALK_HALF, 0, z0), Vector3(-CATWALK_HALF, 0, z1))
-	_railing(Vector3(CATWALK_HALF, 0, z0), Vector3(CATWALK_HALF, 0, z1))
-	for z in range(int(z1) + 2, int(z0), 6):
-		add_child(MF.box(Vector3(0.3, 8, 0.3), MF.rust(), Vector3(-CATWALK_HALF + 0.2, -4.2, z)))
-		add_child(MF.box(Vector3(0.3, 8, 0.3), MF.rust(), Vector3(CATWALK_HALF - 0.2, -4.2, z)))
-	_ramp(Vector3(0, 0, z1), Vector3(0, 0, -1), 7.0, -MARGIN_Y + 0.05, CATWALK_HALF * 2.0)
-	gate = NorthGate.new()
-	gate.position = Vector3(0, 0, RESTRICT_Z + 0.8)
-	add_child(gate)
-	var r := RandomNumberGenerator.new()
-	r.seed = 777
-	var placed := 0
-	var tries := 0
-	while placed < 7 and tries < 500:
-		tries += 1
-		var pos := Vector3(r.randf_range(-50, 50), 0, r.randf_range(CAVE_Z_MIN + 10, RESTRICT_Z - 8))
-		if absf(pos.x) < 9 and pos.z > -70:
-			continue
-		if _too_close(pos, 5.0):
-			continue
-		_spawn_pile(pos, r.randf_range(2.8, 4.2), 1)
-		placed += 1
-	# abandoned lab trailer
-	var lab := Node3D.new()
-	lab.position = Vector3(-30, height_at(-30, -70) - 0.3, -70)
-	lab.rotation.y = 0.4
-	lab.add_child(MF.box(Vector3(10, 3, 3.4), MF.mat(Color("c8c8c0"), 0.7, 0.2), Vector3(0, 1.9, 0)))
-	lab.add_child(MF.box(Vector3(10.1, 0.4, 3.5), MF.mat(Color("2a6a8a"), 0.7), Vector3(0, 2.5, 0)))
-	var ll := MF.label("HALVORSEN BIOMEDICAL - MOBILE LAB 3", 60, Color("1a2a3a"))
-	ll.position = Vector3(0, 1.6, 1.72)
-	lab.add_child(ll)
-	var lb := StaticBody3D.new()
-	var lcs := CollisionShape3D.new()
-	var lbs := BoxShape3D.new()
-	lbs.size = Vector3(10, 3.6, 3.4)
-	lcs.shape = lbs
-	lcs.position.y = 1.8
-	lb.add_child(lcs)
-	lab.add_child(lb)
-	var flick := OmniLight3D.new()
-	flick.light_color = Color("a0ffb0")
-	flick.light_energy = 1.5
-	flick.omni_range = 9.0
-	flick.position = Vector3(2, 3.2, 2.5)
-	lab.add_child(flick)
-	_flicker_lights.append(flick)
-	add_child(lab)
-	add_obstacle(lab.position, 5.5)
-	# grid marker N-4 - the survey's thermal anomaly (environmental storytelling)
+## The far end of the room: an old survey stake marks where the scan found something deep.
+func _build_far_side() -> void:
 	var stake := Node3D.new()
-	stake.position = Vector3(22, height_at(22, -84), -84)
+	stake.position = Vector3(22, height_at(22, -36), -36)
 	stake.add_child(MF.box(Vector3(0.08, 1.4, 0.08), MF.mat(Color("a02020")), Vector3(0, 0.7, 0)))
 	stake.add_child(MF.box(Vector3(0.5, 0.3, 0.02), MF.mat(Color("e0d0b0")), Vector3(0, 1.3, 0.05)))
 	var sl := MF.label("N-4", 50, Color("a02020"), 0)
 	sl.position = Vector3(0, 1.3, 0.07)
 	stake.add_child(sl)
 	add_child(stake)
-	# red emergency lighting in the cell
-	for p in [Vector3(-25, 0, -60), Vector3(25, 0, -60), Vector3(0, 0, -85), Vector3(-40, 0, -88), Vector3(40, 0, -88)]:
-		_hanging_lamp(p, Color("ff3020"), 2.0, true)
 
 # ---------------- lighting ----------------
 func _hanging_lamp(p: Vector3, color: Color, energy: float, working: bool) -> void:
@@ -651,7 +566,7 @@ func _build_lighting() -> void:
 			_hanging_lamp(p, Color("b8d8b0") if rng.randf() < 0.8 else Color("e0b070"), 2.0, rng.randf() < 0.55)
 	# floodlights restored by Industrial Lighting: big ceiling-hung spots
 	var flood_spots := [Vector3(-20, 0, 30), Vector3(20, 0, 30), Vector3(-30, 0, 5), Vector3(30, 0, 5),
-		Vector3(-25, 0, -25), Vector3(25, 0, -25), Vector3(0, 0, 45), Vector3(-45, 0, 40), Vector3(-20, 0, -72), Vector3(20, 0, -72)]
+		Vector3(-25, 0, -25), Vector3(25, 0, -25), Vector3(0, 0, 45), Vector3(-45, 0, 40), Vector3(-20, 0, -40), Vector3(20, 0, -40)]
 	for p in flood_spots:
 		var fy := CEILING - 1.5
 		add_child(MF.box(Vector3(1.6, 0.6, 1.0), MF.metal(), Vector3(p.x, fy, p.z)))
@@ -696,9 +611,7 @@ func _build_big_props() -> void:
 		if count >= 520:
 			break
 		var p := Vector3(r.randf_range(-CAVE_X + 3, CAVE_X - 3), 0, r.randf_range(CAVE_Z_MIN + 3, CAVE_Z_MAX - 3))
-		if absf(p.z - RESTRICT_Z) < 2.0 or _platform_dist(p.x, p.z) < 5.0:
-			continue
-		if absf(p.x) < CATWALK_HALF + 3.5 and p.z < PLATFORM.position.y and p.z > -64.0:
+		if _platform_dist(p.x, p.z) < 5.0:
 			continue
 		if Vector2(p.x - CHUTE.x, p.z - CHUTE.z).length() < 5.0:
 			continue
@@ -752,7 +665,7 @@ func _build_junk_field() -> void:
 	r.seed = 31337
 	# scattered loose finds to reward exploring
 	for i in 18:
-		var p := Vector3(r.randf_range(-50, 50), 0, r.randf_range(RESTRICT_Z + 6, CAVE_Z_MAX - 8))
+		var p := Vector3(r.randf_range(-50, 50), 0, r.randf_range(CAVE_Z_MIN + 9, CAVE_Z_MAX - 8))
 		if not _in_open(p):
 			continue
 		LooseItem.spawn(self, Game.roll_loot(0, 1.5, false), Vector3(p.x, height_at(p.x, p.z) + 0.8, p.z))
@@ -837,7 +750,7 @@ func nav_map() -> RID:
 func nav_ready() -> bool:
 	return _nav_ready
 
-## Request a re-bake (gate opened, new piles, event containers). Throttled.
+## Request a re-bake (new piles, event containers). Throttled.
 func mark_nav_dirty() -> void:
 	_nav_dirty = true
 
@@ -849,7 +762,7 @@ func add_obstacle(pos: Vector3, radius: float) -> void:
 
 func random_open_point() -> Vector3:
 	for i in 300:
-		var p := Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(RESTRICT_Z + 6, CAVE_Z_MAX - 9))
+		var p := Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(CAVE_Z_MIN + 9, CAVE_Z_MAX - 9))
 		if _in_open(p, 1.0) and not _too_close(p, 2.5):
 			p.y = height_at(p.x, p.z)
 			return p
@@ -860,7 +773,7 @@ func pick_pile_for_worker(from: Vector3) -> GarbagePile:
 	for p in get_tree().get_nodes_in_group("piles"):
 		if p is SearchContainer or p.contents < 1.0:
 			continue
-		if p.tier == 1 and not (Game.stats["hazmat"] and gate.opened):
+		if p.tier == 1 and not Game.stats["hazmat"]:
 			continue
 		cands.append([p.global_position.distance_to(from) + rng.randf() * 20.0, p])
 	if cands.is_empty():
@@ -894,7 +807,7 @@ func _on_stats() -> void:
 
 func _on_upgrade(id: String, _lvl: int) -> void:
 	if id == "keycard":
-		Game.say("Keycard acquired. Swipe it at the north gate.", Color("a0ff90"))
+		Game.say("Deep Clearance granted. Dig 6 m down to break into the sealed layer.", Color("a0ff90"))
 
 func _process(delta: float) -> void:
 	if player:
@@ -902,9 +815,7 @@ func _process(delta: float) -> void:
 		get_node("Dust").global_position = player.global_position
 	if Game.paused_world:
 		return
-	if gate.opened and not Game.state["gate_open"]:
-		Game.state["gate_open"] = true
-		mark_nav_dirty()
+	_unbury(player)
 	_nav_t -= delta
 	if _nav_dirty and _nav_t <= 0.0 and _nav_ready and not nav.is_baking():
 		_nav_dirty = false
@@ -945,6 +856,17 @@ func _process(delta: float) -> void:
 	if _save_t > 20.0:
 		_save_t = 0.0
 		Game.save_game()
+
+## A heightmap only stops you from above: if junk piles up over you (a chute load lands
+## on you, or you get shoved into a steep wall), lift you back out on top of it.
+func _unbury(body: Node3D) -> void:
+	if body == null or _platform_dist(body.global_position.x, body.global_position.z) < 1.0:
+		return
+	var top := field.surface_at(body.global_position.x, body.global_position.z)
+	if body.global_position.y < top - 0.6:
+		body.global_position.y = top + 0.3
+		if body is CharacterBody3D:
+			body.velocity.y = 0.0
 
 ## Junk tumbling out of the chute mouth. Purely physical debris that settles and fades.
 func _drop_junk(n: int, loud := true) -> void:

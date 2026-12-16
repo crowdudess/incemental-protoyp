@@ -67,8 +67,8 @@ const UPGRADES := [
 		"desc": "Replace seized bearings. -6% jam chance, +5% grinder speed."},
 	{"id": "expansion", "cat": "infra", "name": "Facility Expansion", "base": 2000.0, "growth": 2.4, "max": 6,
 		"desc": "Clear new ground and open two more waste piles."},
-	{"id": "keycard", "cat": "infra", "name": "North Gate Keycard", "base": 25000.0, "growth": 1.0, "max": 1,
-		"desc": "Access to the Restricted Cell. Higher-value waste. Something else, too."},
+	{"id": "keycard", "cat": "infra", "name": "Deep Clearance", "base": 25000.0, "growth": 1.0, "max": 1,
+		"desc": "Permit to dig past 6 m, into the sealed biohazard layer. Higher-value waste. Something else, too."},
 	# ---------------- Automation ----------------
 	{"id": "collectors", "cat": "auto", "name": "Hire Collector", "base": 300.0, "growth": 1.7, "max": 12,
 		"desc": "A worker in a hazmat suit who searches piles and hauls finds to storage."},
@@ -85,7 +85,7 @@ const UPGRADES := [
 	{"id": "intake", "cat": "auto", "name": "Waste Intake Chute", "base": 3000.0, "growth": 1.45, "max": 20,
 		"desc": "Contract trucks dump straight into storage. +0.25 items/s per level."},
 	{"id": "hazmat", "cat": "auto", "name": "Hazmat Certification", "base": 60000.0, "growth": 1.0, "max": 1,
-		"desc": "Workers will enter the Restricted Cell.", "req": {"keycard": 1}},
+		"desc": "Collectors will dig into the sealed deep layer too.", "req": {"keycard": 1}},
 ]
 
 static func get_upgrade(id: String) -> Dictionary:
