@@ -22,7 +22,8 @@ dig 6 m below the original surface and you break into the **sealed biohazard lay
 | | |
 | --- | --- |
 | ![Spawn](docs/01_spawn_grinder.png) | ![Waste falling into the shredder pit](docs/02b_shredding.png) |
-| ![Object floor](docs/03_pile.png) | |
+| ![Object floor](docs/03_pile.png) | ![Flesh helpers](docs/08_helpers.png) |
+| ![Biomass Vat](docs/09_vat.png) | |
 | ![Mountain of objects](docs/03f_mountain.png) | ![Grabbing a heart](docs/03g_grab.png) |
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
@@ -98,9 +99,9 @@ them. **Reset to defaults** puts everything back.
    from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
    cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 32 upgrade lines with **514 tiers** in total,
+5. **Upgrade** at the physical terminal. There are 28 upgrade lines with **489 tiers** to buy (plus 4 kinds of helper you grow in the vat) in total,
    across Scavenging, Processing, Infrastructure and Automation.
-6. **Automate** with conveyors, sorters, intake chutes and hired workers.
+6. **Automate** with conveyors, intake chutes and helpers you grow yourself from flesh.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
 
 ### Progression highlights
@@ -112,7 +113,21 @@ them. **Reset to defaults** puts everything back.
   **processing chambers** that bolt onto the machine where you can see them.
 - **Power**: chambers and machines draw kW. Generators appear in the power shed as you buy
   them. A power shortfall slows everything down.
-- **Workers** are visible people in hazmat suits:
+- **You are alone down here.** Nobody can be hired. The only help is what you grow:
+  - Drop organs (and blood or tissue samples) into the **Biomass Vat** on the platform: throw
+    them in, or stand at its edge and drop them from your bag with G. Their flesh becomes
+    biomass; rarer flesh is worth more. Anything that isn't flesh is spat back out.
+  - When there's enough, the mass in the vat starts to beat. A few seconds later a helper
+    climbs out and goes to work. Each one costs 30% more flesh than the last.
+  - **E** on the vat picks what it grows next.
+  - Helpers are **rusted machine parts grown over with human flesh**: a stitched lump of
+    meat with corroded plates bolted in, six rusted piston legs with raw flesh at the
+    joints, a corroded motor on its back cabled into the meat, a rusted cage for finds, an
+    eyeball in a rusted camera housing, and a hydraulic arm with hook fingers. They breathe,
+    scuttle and squelch, and their eye scans the dark when they're idle.
+  - The terminal sells upgrades for them (Adrenal Grafts for speed, Wider Ribcages for
+    carrying, Hazmat Certification for the sealed layer), but never the helpers themselves.
+- **Helper jobs**:
   - **Collectors** search piles and haul finds to storage. Anything rare is set aside on the
     ground for you to inspect.
   - **Loaders** carry stock from storage into the grinder.
@@ -142,7 +157,7 @@ them. **Reset to defaults** puts everything back.
   Untested syringes never go into the grinder.
 - **Lore**: 12 classified documents tell the story of HB-9. Each one you recover strengthens
   the **Cure Signal**.
-- **The Cure** can only drop for *you* (not for workers), only in the sealed deep layer, and only
+- **The Cure** can only drop for *you* (not for your helpers), only in the sealed deep layer, and only
   after you have recovered at least 3 documents. It is extremely rare at first, and the odds
   grow with documents read, detection gear and the number of deep-layer digs.
   - It looks exactly like the **Glowing Syringes** of the degraded HB-9 batch. Those pay out
@@ -216,7 +231,7 @@ them. **Reset to defaults** puts everything back.
 
 Nothing happens while the game is closed. The save file (`user://thecure_save.json`)
 stores progress only. It holds no timestamps, and nothing is ever computed from real time
-that passed while you were away. Machines and workers advance only inside `_process`, and they
+that passed while you were away. Machines and helpers advance only inside `_process`, and they
 also stop while the pause menu is open.
 
 ---
@@ -246,7 +261,7 @@ scripts/
   world/grinder_panel.gd      # live status panel / jam clearing
   world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd
   player/player.gd            # first-person controller, hands, carts, interaction, inspection
-  workers/worker.gd, worker_manager.gd
+  workers/worker.gd, worker_manager.gd   # the flesh helpers (grown in world/biomass_vat.gd)
   systems/events.gd           # random event director
   ui/ui.gd                    # HUD, inventory, terminal UI, inspect, pause, title, ending
 tests/
@@ -279,7 +294,9 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
-- buying all 514 upgrade tiers
+- buying all 489 upgrade tiers (helpers can't be bought)
+- the Biomass Vat: organs become biomass, gauze is spat out, a collector climbs out after the
+  heartbeats, E picks what grows next
 - automation earning money
 - every random event, with mechanics recovering from them
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer

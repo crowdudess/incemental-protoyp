@@ -214,12 +214,12 @@ func run() -> void:
 	for t in 30:
 		await get_tree().physics_frame
 	check(player.held() == meat and meat.global_position.distance_to(player.camera.global_position) < 2.5, "grabbed item floats in your hands")
-	player.throw_held()
+	player.throw_held(0.55)
 	for t in 150:
 		await get_tree().physics_frame
 		if not is_instance_valid(meat):
 			break
-	check(not is_instance_valid(meat), "thrown kidney landed in the grinder mouth and was swallowed")
+	check(not is_instance_valid(meat), "thrown kidney landed in the grinder mouth and was swallowed (%s)" % (str(meat.global_position) + " q%d" % gr.space_left() if is_instance_valid(meat) else "gone"))
 	var syr := LooseItem.spawn(main, "serum_amber", Vector3(0, 2.0, 1.8))
 	for t in 60:
 		await get_tree().physics_frame
@@ -292,6 +292,33 @@ func run() -> void:
 			if Game.try_buy(u["id"]):
 				bought += 1
 	check(bought == UpgradeDB.total_tiers(), "bought every tier (%d / %d)" % [bought, UpgradeDB.total_tiers()])
+	check(Game.level("collectors") == 0 and not Game.try_buy("collectors"), "helpers can't be bought: they are grown")
+
+	print("== biomass vat")
+	var vat: BiomassVat = main.vat
+	Game.state["biomass"] = 0.0
+	Game.state["vat_recipe"] = "collectors"
+	var vtop: Vector3 = vat.global_position + Vector3(0, 2.2, 0)
+	var junk_in := LooseItem.spawn(main, "gauze", vtop)
+	for id in ["liver", "brain", "intestine"]:
+		LooseItem.spawn(main, id, vtop + Vector3(randf_range(-0.2, 0.2), 0.3, randf_range(-0.2, 0.2)))
+	await secs(2.5)
+	check(vat.biomass() > 5.0, "organs dropped into the vat become biomass (%.1f kg)" % vat.biomass())
+	check(is_instance_valid(junk_in) and not junk_in.is_queued_for_deletion(), "the vat spits out gauze: flesh only")
+	if is_instance_valid(junk_in):
+		junk_in.queue_free()
+	var crawlers0: int = (main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager).workers["collector"].size()
+	await secs(BiomassVat.GESTATION + 1.0)
+	check(Game.level("collectors") == 1, "after a few heartbeats a flesh collector climbs out")
+	await frames(3)
+	var wm0 := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
+	check(wm0.workers["collector"].size() == crawlers0 + 1 and main.worker_spawn.distance_to(vat.global_position) < 2.5, "it climbs out of the vat and goes to work")
+	vat.interact(player)
+	check(Game.state["vat_recipe"] == "feeders", "E on the vat picks what grows next")
+	# grow everything else the quick way for the automation tests
+	for id in BiomassVat.ROLES:
+		while Game.grow(id):
+			pass
 	await frames(10)
 	check(Game.stats["chambers"] == 8, "8 chambers")
 	check(Game.stats["auto_feed"], "auto feeder installed")

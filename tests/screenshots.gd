@@ -22,6 +22,10 @@ func _ready() -> void:
 	main.ui._start_game()
 	await _wait(1.0)
 	var p: Player = main.player
+	if args.size() > 1 and args[1] == "helpers":
+		await _helper_shots(out)
+		get_tree().quit()
+		return
 	if args.size() > 1 and args[1] == "pit":
 		await _pit_shots(out)
 		get_tree().quit()
@@ -106,6 +110,27 @@ func _ready() -> void:
 
 func _wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
+
+## The Biomass Vat and the flesh helpers it grows.
+func _helper_shots(out: String) -> void:
+	var w = main
+	for id in ["collectors", "sorters"]:
+		Game.grow(id)
+		Game.grow(id)
+	await _wait(0.3)
+	# freeze them in place in front of the camera for a close look
+	var wm: WorkerManager = w.get_node("Workers")
+	var all: Array = wm.workers["collector"] + wm.workers["sorter"]
+	var spots := [Vector3(3.6, 0, 12.2), Vector3(5.0, 0, 12.8), Vector3(2.4, 0, 13.4), Vector3(4.2, 0, 14.4)]
+	for i in all.size():
+		all[i].set_process(false)
+		all[i].global_position = spots[i % spots.size()]
+		all[i].rotation.y = PI * 0.85 + i * 0.4
+	all[0]._anim_work = true
+	await _shot(out + "/08_helpers.png", Vector3(2.2, 0.2, 9.6), PI * 0.93, -0.32)
+	Game.state["biomass"] = 30.0
+	await _wait(3.0)
+	await _shot(out + "/09_vat.png", Vector3(4.1, 0.2, 16.6), -PI * 0.42, -0.12)
 
 ## Waste dropped into the shredder pit: falling, then being chewed up.
 func _pit_shots(out: String) -> void:

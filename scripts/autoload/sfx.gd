@@ -145,6 +145,8 @@ func _build_all() -> void:
 	streams["drop"] = _to_wav(_drop())
 	streams["cash"] = _to_wav(_cash())
 	streams["crunch"] = _to_wav(_crunch())
+	streams["squelch"] = _to_wav(_squelch())
+	streams["bubble"] = _to_wav(_bubble())
 	streams["discover1"] = _to_wav(_chime([329.6, 392.0, 493.9]))
 	streams["discover2"] = _to_wav(_chime([261.6, 311.1, 392.0, 466.2]))
 	streams["discover3"] = _to_wav(_chime([220.0, 277.2, 329.6, 415.3, 554.4], 3.5))
@@ -323,6 +325,31 @@ func _cash() -> PackedFloat32Array:
 			v += sin(TAU * 1875.0 * (t - 0.06)) * exp(-(t - 0.06) * 14.0)
 		a[i] = v
 	return _normalize(a, 0.35)
+
+## Wet flesh: a few low, resonant, filtered bursts that slide down in pitch.
+func _squelch() -> PackedFloat32Array:
+	var a := _buf(0.45)
+	var lp := 0.0
+	var ph := 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var f := 140.0 - t * 160.0 + sin(t * 40.0) * 30.0
+		ph += TAU * maxf(30.0, f) / RATE
+		var noise := rng.randf_range(-1, 1)
+		lp += 0.08 * (noise - lp)
+		var gate := 0.6 + 0.4 * sin(t * 55.0)
+		a[i] = (lp * 3.0 + sin(ph) * 0.5) * gate * _env(i, a.size(), 0.01, 0.9)
+	return _normalize(a, 0.6)
+
+## A thick bubble rising through fluid.
+func _bubble() -> PackedFloat32Array:
+	var a := _buf(0.25)
+	var ph := 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		ph += TAU * (180.0 + t * 900.0) / RATE
+		a[i] = sin(ph) * _env(i, a.size(), 0.005, 0.6)
+	return _normalize(a, 0.5)
 
 func _crunch() -> PackedFloat32Array:
 	var a := _buf(0.5)

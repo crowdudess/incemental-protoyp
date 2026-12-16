@@ -497,6 +497,145 @@ static func item_mesh(id: String) -> Node3D:
 
 # ---------------- workers ----------------
 ## Hazmat-suited humanoid. Returns pivots for procedural walk animation.
+## A helper grown in the Biomass Vat: human flesh grown around rusted machine parts. A lumpy
+## mass of stitched meat with corroded plates bolted into it, six rusted piston legs with raw
+## flesh at the joints, a corroded motor on its back cabled into the meat, a rusted cage
+## for finds, an eyeball in a rusted camera housing and a hydraulic arm with hook fingers.
+## Front is +Z. keys: root, body, arm (shoulder pivot), elbow, claw_l, claw_r, head,
+## eye (OmniLight3D), legs (hip pivots swung around X), bag (the load in the cage).
+static func flesh_thing(tint: Color, eye_color: Color, size := 1.0) -> Dictionary:
+	var root := Node3D.new()
+	var skin := wet(Color("a85a50").lerp(tint, 0.25), 0.3)
+	var raw := wet(Color("7a1c18"), 0.15)
+	var pale := wet(Color("c89a88"), 0.35)
+	var corroded := rust()
+	var steel := mat(Color("4a4844"), 0.55, 0.7)
+	var bone := mat(Color("d8cdb0"), 0.6)
+	var cable := mat(Color("141210"), 0.7, 0.2)
+	var stitch := mat(Color("1a1210"), 0.9)
+	var body := Node3D.new()
+	body.scale = Vector3.ONE * size
+	root.add_child(body)
+	# the mass: overlapping lumps of meat, stitched together
+	var lumps := [[Vector3(0, 0.5, 0.05), 0.34, 0.3, skin], [Vector3(-0.16, 0.48, -0.22), 0.26, 0.26, pale],
+		[Vector3(0.18, 0.5, -0.18), 0.24, 0.24, skin], [Vector3(0.05, 0.6, 0.25), 0.22, 0.22, raw]]
+	for i in lumps.size():
+		var l: Array = lumps[i]
+		var m := lumpy(l[1], l[2], 31 + i, l[3], 0.4)
+		m.position = l[0]
+		body.add_child(m)
+	for i in 5:
+		var st := box(Vector3(0.012, 0.012, 0.12), stitch, Vector3(-0.2 + i * 0.1, 0.72, 0.02 + (i % 2) * 0.05))
+		st.rotation.y = 0.6 if i % 2 == 0 else -0.6
+		body.add_child(st)
+	# rusted plates bolted straight into the meat
+	for pl in [[Vector3(0.3, 0.035, 0.26), Vector3(0.02, 0.76, 0.1), Vector3(0.15, 0.3, 0.05)],
+			[Vector3(0.035, 0.2, 0.3), Vector3(0.31, 0.52, 0.02), Vector3(0, 0, -0.25)],
+			[Vector3(0.035, 0.18, 0.26), Vector3(-0.3, 0.5, -0.06), Vector3(0, 0.1, 0.2)],
+			[Vector3(0.24, 0.16, 0.035), Vector3(0.0, 0.5, 0.36), Vector3(0.1, 0, 0)]]:
+		var plate := box(pl[0], corroded, pl[1])
+		plate.rotation = pl[2]
+		body.add_child(plate)
+		for k in 2:
+			var bolt := sphere(0.014, steel, pl[1] + Vector3(-0.06 + k * 0.12, 0.02, 0.0).rotated(Vector3.UP, pl[2].y), 5)
+			body.add_child(bolt)
+	# organs pushing through the skin between the plates
+	var o1 := sphere(0.08, wet(Color("5a1010"), 0.12), Vector3(0.24, 0.62, 0.2), 8)
+	o1.scale = Vector3(1.0, 0.7, 1.2)
+	body.add_child(o1)
+	# a corroded motor on its back, cabled into the flesh, with a little exhaust stack
+	body.add_child(box(Vector3(0.22, 0.16, 0.18), corroded, Vector3(0.12, 0.78, -0.42)))
+	body.add_child(cyl(0.06, 0.06, 0.2, steel, Vector3(0.12, 0.78, -0.42), 10))
+	body.add_child(cyl(0.025, 0.03, 0.22, corroded, Vector3(0.2, 0.95, -0.46), 6))
+	for c in [[Vector3(0.04, 0.7, -0.33), 0.5], [Vector3(0.2, 0.68, -0.31), -0.4]]:
+		var cb := cyl(0.018, 0.018, 0.22, cable, c[0], 5)
+		cb.rotation.x = 1.0
+		cb.rotation.z = c[1]
+		body.add_child(cb)
+	# six legs: rusted piston thigh -> flesh knee -> rusted shin -> steel spike
+	var legs: Array = []
+	for side in [-1.0, 1.0]:
+		for z in [-0.26, 0.0, 0.26]:
+			var hip := Node3D.new()
+			hip.position = Vector3(side * 0.28, 0.46, z)
+			hip.rotation.z = side * 0.9
+			hip.add_child(sphere(0.06, raw, Vector3.ZERO, 6))
+			hip.add_child(box(Vector3(0.06, 0.34, 0.06), corroded, Vector3(0, -0.17, 0)))
+			hip.add_child(cyl(0.018, 0.018, 0.3, steel, Vector3(0.04 * side, -0.16, 0.03), 6))
+			var knee := Node3D.new()
+			knee.position = Vector3(0, -0.34, 0)
+			knee.rotation.z = -side * 1.5
+			knee.add_child(sphere(0.055, skin, Vector3.ZERO, 6))
+			knee.add_child(box(Vector3(0.045, 0.34, 0.045), corroded, Vector3(0, -0.17, 0)))
+			knee.add_child(cyl(0.004, 0.025, 0.12, steel, Vector3(0, -0.4, 0), 5))
+			hip.add_child(knee)
+			body.add_child(hip)
+			legs.append(hip)
+	# the cage on its back: rusted bars and a couple of real ribs
+	for i in 4:
+		var rib := Node3D.new()
+		rib.position = Vector3(-0.08, 0.7, -0.38 + i * 0.1)
+		for side in [-1.0, 1.0]:
+			var r := box(Vector3(0.025, 0.28, 0.025), bone if (i + int(side)) % 3 == 0 else corroded, Vector3(side * 0.14, 0.1, 0))
+			r.rotation.z = -side * 0.35
+			rib.add_child(r)
+		body.add_child(rib)
+	body.add_child(box(Vector3(0.03, 0.03, 0.4), corroded, Vector3(-0.08, 0.7, -0.23)))
+	var load := lumpy(0.15, 0.16, 7, bag(), 0.4)
+	load.position = Vector3(-0.08, 0.78, -0.24)
+	load.visible = false
+	body.add_child(load)
+	# an eyeball in a rusted camera housing, on a stalk of cable and meat
+	body.add_child(cyl(0.022, 0.022, 0.34, cable, Vector3(-0.12, 0.84, 0.27), 6))
+	body.add_child(capsule(0.03, 0.2, skin, Vector3(-0.12, 0.76, 0.26)))
+	var head := Node3D.new()
+	head.position = Vector3(-0.12, 1.02, 0.28)
+	body.add_child(head)
+	var housing := cyl(0.1, 0.1, 0.16, corroded, Vector3(0, 0, -0.03), 10)
+	housing.rotation.x = PI / 2
+	head.add_child(housing)
+	head.add_child(sphere(0.08, wet(Color("e8e2d8"), 0.08), Vector3(0, 0, 0.04), 12))
+	var iris := sphere(0.038, mat(Color("200404"), 0.2, 0.0, eye_color, 2.0), Vector3(0, 0, 0.1), 8)
+	iris.scale = Vector3(1, 1, 0.5)
+	head.add_child(iris)
+	head.add_child(sphere(0.017, mat(Color.BLACK, 0.1), Vector3(0, 0, 0.118), 6))
+	head.add_child(box(Vector3(0.22, 0.025, 0.06), corroded, Vector3(0, 0.1, 0.05)))
+	var eye := OmniLight3D.new()
+	eye.light_color = eye_color
+	eye.light_energy = 0.35
+	eye.omni_range = 1.8
+	eye.position = Vector3(0, 0, 0.2)
+	head.add_child(eye)
+	# a hydraulic arm: rusted beam and piston, a meaty elbow, hook fingers
+	var arm := Node3D.new()
+	arm.position = Vector3(0.16, 0.62, 0.3)
+	body.add_child(arm)
+	arm.add_child(sphere(0.07, raw, Vector3.ZERO, 8))
+	arm.add_child(box(Vector3(0.07, 0.07, 0.44), corroded, Vector3(0, 0, 0.21)))
+	var piston := cyl(0.02, 0.02, 0.36, steel, Vector3(0, -0.06, 0.2), 6)
+	piston.rotation.x = PI / 2
+	arm.add_child(piston)
+	var elbow := Node3D.new()
+	elbow.position = Vector3(0, 0, 0.42)
+	arm.add_child(elbow)
+	elbow.add_child(sphere(0.06, skin, Vector3.ZERO, 8))
+	var fore := capsule(0.04, 0.38, pale, Vector3(0, 0, 0.18))
+	fore.rotation.x = PI / 2
+	elbow.add_child(fore)
+	elbow.add_child(box(Vector3(0.09, 0.03, 0.2), corroded, Vector3(0, 0.04, 0.2)))
+	var claws: Array = []
+	for side in [-1.0, 1.0]:
+		var f := Node3D.new()
+		f.position = Vector3(side * 0.025, 0, 0.36)
+		var c := box(Vector3(0.018, 0.03, 0.15), steel, Vector3(0, -0.01, 0.07))
+		f.add_child(c)
+		var hook := box(Vector3(0.018, 0.06, 0.02), steel, Vector3(0, -0.04, 0.14))
+		f.add_child(hook)
+		elbow.add_child(f)
+		claws.append(f)
+	return {"root": root, "body": body, "arm": arm, "elbow": elbow, "claw_l": claws[0], "claw_r": claws[1],
+		"head": head, "eye": eye, "legs": legs, "bag": load}
+
 static func worker(color: Color) -> Dictionary:
 	var root := Node3D.new()
 	var suit := mat(color, 0.85)

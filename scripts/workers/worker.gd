@@ -1,7 +1,8 @@
 class_name Worker
 extends Node3D
-## A visible hired worker. Roles: collector, loader, sorter, mechanic.
-## Workers only act while the game is running (no offline work).
+## A helper you grew in the Biomass Vat out of human flesh. There are no other people down
+## here. Roles: collector, loader, sorter, mechanic. They only act while the game is
+## running (no offline work).
 
 var role := "collector"
 var world: Node
@@ -16,13 +17,17 @@ var _rig: Dictionary
 var _anim_work := false
 var _label: Label3D
 
-const COLORS := {"collector": Color("b8a030"), "loader": Color("c06a20"), "sorter": Color("8a9aa0"), "mechanic": Color("3a5a8a")}
+const COLORS := {"collector": Color("b07060"), "loader": Color("8a3a30"), "sorter": Color("c0a090"), "mechanic": Color("6a4a5a")}
+const EYES := {"collector": Color("ff3a1a"), "loader": Color("ff3a1a"), "sorter": Color("d0ff60"), "mechanic": Color("ffb030")}
+var _servo_t := 0.0
+var _scan_t := 0.0
 
 func _ready() -> void:
-	_rig = MF.worker(COLORS[role])
+	_rig = MF.flesh_thing(COLORS[role], EYES[role], 1.25 if role == "loader" else 1.0)
 	add_child(_rig["root"])
-	_label = MF.label(role.to_upper(), 28, Color(1, 1, 1, 0.5), 4)
-	_label.position.y = 2.0
+	_label = MF.label(role.to_upper(), 22, Color(0.85, 0.55, 0.5, 0.35), 4)
+	_label.position.y = 1.35
+	_scan_t = randf() * 10.0
 	_label.visibility_range_end = 7.0
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(_label)
@@ -40,7 +45,7 @@ func _process(delta: float) -> void:
 	if _state == "walk":
 		_walk(delta, spd)
 	_animate(delta)
-	_rig["bag"].visible = carried.size() > 0
+	_rig["bag"].visible = carried.size() > 0 or (role == "sorter" and _anim_work)
 
 # ---------- movement along the baked navmesh ----------
 var _path := PackedVector3Array()
@@ -104,18 +109,49 @@ func _walk(delta: float, spd: float) -> void:
 
 func _animate(delta: float) -> void:
 	var walking := _state == "walk"
-	var sw := sin(_walk_t) * 0.6 if walking else 0.0
-	_rig["leg_l"].rotation.x = sw
-	_rig["leg_r"].rotation.x = -sw
+	# six legs scuttle in two alternating sets; the mass heaves as it breathes
+	var legs: Array = _rig["legs"]
+	for i in legs.size():
+		var phase := 0.0 if i % 2 == 0 else PI
+		legs[i].rotation.x = sin(_walk_t * 2.2 + phase) * 0.55 if walking else lerpf(legs[i].rotation.x, 0.0, minf(1.0, delta * 4.0))
+	var body: Node3D = _rig["body"]
+	var breath := sin(Time.get_ticks_msec() * 0.0025 + _scan_t) * 0.03
+	body.position.y = (absf(sin(_walk_t * 2.2)) * 0.05) if walking else 0.0
+	body.rotation.z = sin(_walk_t * 1.1) * 0.05 if walking else 0.0
+	var sc: float = 1.25 if role == "loader" else 1.0
+	body.scale = Vector3(sc * (1.0 + breath), sc * (1.0 - breath * 0.5), sc * (1.0 + breath))
+	var t := Time.get_ticks_msec() * 0.001
+	var arm: Node3D = _rig["arm"]
+	var elbow: Node3D = _rig["elbow"]
+	var grip := 0.0
 	if _anim_work:
-		var t := Time.get_ticks_msec() * 0.012
-		_rig["arm_l"].rotation.x = -1.0 + sin(t) * 0.5
-		_rig["arm_r"].rotation.x = -1.0 + sin(t + PI) * 0.5
+		# dig / sort / weld: the claw dips into the junk and closes
+		var c := t * 5.5
+		arm.rotation.x = lerpf(arm.rotation.x, 0.55 + sin(c) * 0.35, minf(1.0, delta * 10.0))
+		elbow.rotation.x = 0.6 + sin(c + 1.2) * 0.4
+		grip = 0.5 + 0.5 * sin(c - 0.6)
+	elif not carried.is_empty():
+		# folded back over the basket
+		arm.rotation.x = lerpf(arm.rotation.x, -1.1, minf(1.0, delta * 5.0))
+		elbow.rotation.x = lerpf(elbow.rotation.x, 1.9, minf(1.0, delta * 5.0))
+		grip = 1.0
 	else:
-		_rig["arm_l"].rotation.x = -sw * 0.7
-		_rig["arm_r"].rotation.x = sw * 0.7 if carried.is_empty() else 0.1
-	if not walking:
-		_walk_t = lerpf(_walk_t, 0.0, delta * 4.0)
+		arm.rotation.x = lerpf(arm.rotation.x, -0.2 + sin(t * 0.7) * 0.05, minf(1.0, delta * 3.0))
+		elbow.rotation.x = lerpf(elbow.rotation.x, 0.9, minf(1.0, delta * 3.0))
+	_rig["claw_l"].rotation.y = 0.35 - grip * 0.35
+	_rig["claw_r"].rotation.y = -0.35 + grip * 0.35
+	# the camera head: looks where it drives, and slowly scans the dark when idle
+	var head: Node3D = _rig["head"]
+	_scan_t += delta
+	var look := 0.0 if walking else sin(_scan_t * 0.6) * 1.1 + sin(_scan_t * 1.7) * 0.2
+	head.rotation.y = lerpf(head.rotation.y, look, minf(1.0, delta * 2.0))
+	var eye: OmniLight3D = _rig["eye"]
+	eye.light_energy = 0.0 if randf() < 0.02 else 0.35
+	# wet noises now and then
+	_servo_t -= delta
+	if (walking or _anim_work) and _servo_t <= 0.0:
+		_servo_t = randf_range(2.5, 6.0)
+		Sfx.play_at("squelch", global_position, -16.0, 0.3, 14.0)
 
 # ---------- roles ----------
 func _collector(delta: float) -> void:

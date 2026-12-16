@@ -72,22 +72,25 @@ const UPGRADES := [
 	{"id": "keycard", "cat": "infra", "name": "Deep Clearance", "base": 25000.0, "growth": 1.0, "max": 1,
 		"desc": "Permit to dig past 6 m, into the sealed biohazard layer. Higher-value waste. Something else, too."},
 	# ---------------- Automation ----------------
-	{"id": "collectors", "cat": "auto", "name": "Hire Collector", "base": 300.0, "growth": 1.7, "max": 12,
-		"desc": "A worker in a hazmat suit who searches piles and hauls finds to storage."},
-	{"id": "feeders", "cat": "auto", "name": "Hire Loader", "base": 450.0, "growth": 2.2, "max": 4,
-		"desc": "Carries items from the storage bin into the grinder."},
-	{"id": "sorters", "cat": "auto", "name": "Hire Sorter", "base": 1200.0, "growth": 1.9, "max": 6,
-		"desc": "Works the sorting table. +5% value each."},
-	{"id": "mechanics", "cat": "auto", "name": "Hire Mechanic", "base": 1800.0, "growth": 2.5, "max": 3,
-		"desc": "Clears jams and restarts generators automatically."},
-	{"id": "workerSpeed", "cat": "auto", "name": "Worker Training", "base": 500.0, "growth": 1.35, "max": 20,
-		"desc": "+10% worker speed."},
-	{"id": "workerCarry", "cat": "auto", "name": "Worker Equipment", "base": 400.0, "growth": 1.35, "max": 15,
-		"desc": "+2 kg worker capacity per trip."},
+	# Helpers can't be bought. Nobody else is down here: you grow them out of human flesh
+	# in the Biomass Vat (world/biomass_vat.gd). "grown" lines are levelled by the vat, and
+	# "kg" is the biomass the first one costs (each one after costs 30% more).
+	{"id": "collectors", "cat": "auto", "name": "Flesh Collector", "base": 0.0, "growth": 1.0, "max": 12, "grown": true, "kg": 3.0,
+		"desc": "A crawling heap of stitched flesh on six legs. It digs the junk and carries finds to storage in its ribcage."},
+	{"id": "feeders", "cat": "auto", "name": "Flesh Loader", "base": 0.0, "growth": 1.0, "max": 4, "grown": true, "kg": 4.0,
+		"desc": "A bigger one, with a deeper ribcage. Carries waste from the storage bin to the shredder."},
+	{"id": "sorters", "cat": "auto", "name": "Flesh Sorter", "base": 0.0, "growth": 1.0, "max": 6, "grown": true, "kg": 5.0,
+		"desc": "Squats at the sorting table and picks through the waste with long fingers. +5% value each."},
+	{"id": "mechanics", "cat": "auto", "name": "Flesh Mechanic", "base": 0.0, "growth": 1.0, "max": 3, "grown": true, "kg": 6.0,
+		"desc": "Crawls into jammed cutters and dead generators until they run again."},
+	{"id": "workerSpeed", "cat": "auto", "name": "Adrenal Grafts", "base": 500.0, "growth": 1.35, "max": 20,
+		"desc": "Inject your helpers with something that makes them hurry. +10% helper speed."},
+	{"id": "workerCarry", "cat": "auto", "name": "Wider Ribcages", "base": 400.0, "growth": 1.35, "max": 15,
+		"desc": "Crack their ribs open wider. +2 kg your helpers carry per trip."},
 	{"id": "intake", "cat": "auto", "name": "Waste Intake Chute", "base": 3000.0, "growth": 1.45, "max": 20,
 		"desc": "Contract trucks dump straight into storage. +0.25 items/s per level."},
 	{"id": "hazmat", "cat": "auto", "name": "Hazmat Certification", "base": 60000.0, "growth": 1.0, "max": 1,
-		"desc": "Collectors will dig into the sealed deep layer too.", "req": {"keycard": 1}},
+		"desc": "Thicken their hides. Your collectors will dig into the sealed deep layer too.", "req": {"keycard": 1}},
 ]
 
 static func get_upgrade(id: String) -> Dictionary:
@@ -96,11 +99,20 @@ static func get_upgrade(id: String) -> Dictionary:
 			return u
 	return {}
 
+## Tiers you can buy at the terminal (helpers are grown in the vat, not bought).
 static func total_tiers() -> int:
 	var t := 0
 	for u in UPGRADES:
-		t += int(u["max"])
+		if not u.get("grown", false):
+			t += int(u["max"])
 	return t
+
+static func is_grown(id: String) -> bool:
+	return get_upgrade(id).get("grown", false)
+
+## Biomass (kg of flesh) the vat needs to grow the next helper of this kind.
+static func grow_cost(id: String, level: int) -> float:
+	return float(get_upgrade(id).get("kg", 3.0)) * pow(1.3, level)
 
 static func cost(u: Dictionary, level: int) -> float:
 	return ceil(float(u["base"]) * pow(float(u["growth"]), level))
@@ -142,10 +154,10 @@ static func effect_text(id: String, l: int) -> String:
 		"machinery": return "-%s jams" % _pct(l * 0.06)
 		"expansion": return "+%d piles" % (l * 2)
 		"keycard": return "ACCESS GRANTED" if l > 0 else "LOCKED"
-		"collectors": return "%d collector(s)" % l
-		"feeders": return "%d loader(s)" % l
-		"sorters": return "+%s value" % _pct(l * 0.05)
-		"mechanics": return "%d mechanic(s)" % l
+		"collectors": return "%d collector(s) crawling" % l
+		"feeders": return "%d loader(s) crawling" % l
+		"sorters": return "%d sorter(s), +%s value" % [l, _pct(l * 0.05)]
+		"mechanics": return "%d mechanic(s) crawling" % l
 		"workerSpeed": return "+%s speed" % _pct(l * 0.1)
 		"workerCarry": return "%d kg per trip" % (8 + l * 2)
 		"intake": return "%.2f items/s" % (l * 0.25)

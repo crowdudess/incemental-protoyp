@@ -523,7 +523,11 @@ func _refresh_terminal(full := false) -> void:
 		var s := Game.upgrade_state(id)
 		var l: int = s["level"]
 		r["name"].text = "%s   [Lv %d/%d]" % [u["name"], l, u["max"]]
-		if s["maxed"]:
+		if s.get("grown", false):
+			r["eff"].text = "%s   -  grown in the Biomass Vat from organs" % UpgradeDB.effect_text(id, l)
+			r["btn"].text = "FULL" if s["maxed"] else "GROW IN VAT\n%.1f kg flesh" % s["cost"]
+			r["btn"].disabled = true
+		elif s["maxed"]:
 			r["eff"].text = "Current: %s   (MAX)" % UpgradeDB.effect_text(id, l)
 			r["btn"].text = "MAXED"
 			r["btn"].disabled = true

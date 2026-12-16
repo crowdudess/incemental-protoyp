@@ -47,6 +47,8 @@ func fresh_state(prestige: Dictionary) -> Dictionary:
 		"found": {},
 		"notes": [],
 		"upgrades": {},
+		"biomass": 0.0,           # kg of flesh in the Biomass Vat
+		"vat_recipe": "collectors", # what the vat grows next
 		"inventory": [],
 		"storage": [],
 		"restricted_searches": 0,
@@ -96,8 +98,20 @@ func upgrade_state(id: String) -> Dictionary:
 			if level(k) < int(u["req"][k]):
 				locked = true
 	var maxed := l >= int(u["max"])
+	if u.get("grown", false):
+		return {"level": l, "cost": UpgradeDB.grow_cost(id, l), "maxed": maxed, "locked": locked, "affordable": false, "grown": true}
 	var c := UpgradeDB.cost(u, l)
 	return {"level": l, "cost": c, "maxed": maxed, "locked": locked, "affordable": not maxed and not locked and state["money"] >= c}
+
+## The Biomass Vat finished growing a helper (collectors, feeders, sorters, mechanics).
+func grow(id: String) -> bool:
+	var l := level(id)
+	if l >= int(UpgradeDB.get_upgrade(id)["max"]):
+		return false
+	state["upgrades"][id] = l + 1
+	recompute_stats()
+	upgrade_bought.emit(id, l + 1)
+	return true
 
 func try_buy(id: String) -> bool:
 	var s := upgrade_state(id)
