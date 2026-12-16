@@ -42,41 +42,77 @@ var _ending: Control
 var _pending_ending := false
 var _refresh_t := 0.0
 
-const C_BG := Color(0.06, 0.065, 0.055, 0.92)
-const C_EDGE := Color("8a7a3a")
-const C_TEXT := Color("d0c8a8")
-const C_DIM := Color("807a64")
-const C_GOOD := Color("9ad070")
-const C_BAD := Color("d06040")
+## Look: a grimy analog console. Dark riveted metal plates, sepia stencil text,
+## segmented gauges, stamped key plaques, and film grain over everything.
+const C_BG := Color(0.1, 0.095, 0.082, 0.9)
+const C_PANEL := Color(0.08, 0.076, 0.066, 0.97)
+const C_EDGE := Color("2c2922")
+const C_ACCENT := Color("c9a45a")
+const C_TEXT := Color("cfc5a6")
+const C_DIM := Color("7a7262")
+const C_GOOD := Color("a8b878")
+const C_BAD := Color("d0603a")
+const C_BLOOD := Color("b0302a")
+const C_CURE := Color("8ad0a8")
+const C_INK := Color("15130e")
+const C_PLAQUE := Color("b3a682")
+
+var font_head: Font
+var _grain: ColorRect
 
 func _ready() -> void:
 	layer = 10
 	font = SystemFont.new()
-	font.font_names = PackedStringArray(["DejaVu Sans Mono", "Consolas", "Courier New", "Liberation Mono", "monospace"])
+	font.font_names = PackedStringArray(["DejaVu Sans Mono", "Consolas", "Menlo", "Liberation Mono", "monospace"])
+	var hb := SystemFont.new()
+	hb.font_names = PackedStringArray(["DejaVu Sans Condensed", "DejaVu Sans", "Arial Narrow", "Helvetica Neue", "Arial", "sans-serif"])
+	hb.font_weight = 700
+	var hv := FontVariation.new()
+	hv.base_font = hb
+	hv.spacing_glyph = 1   # stencilled, spaced-out caps
+	font_head = hv
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	var th := Theme.new()
 	th.default_font = font
-	th.default_font_size = 16
+	th.default_font_size = 15
 	th.set_color("font_color", "Label", C_TEXT)
-	th.set_stylebox("panel", "PanelContainer", _box(C_BG, C_EDGE))
-	th.set_stylebox("normal", "Button", _box(Color("1e1f1a"), Color("5a5236")))
-	th.set_stylebox("hover", "Button", _box(Color("2c2b20"), C_EDGE))
-	th.set_stylebox("pressed", "Button", _box(Color("3a3624"), Color("d8c070")))
-	th.set_stylebox("disabled", "Button", _box(Color("141411"), Color("2a2820")))
+	th.set_stylebox("panel", "PanelContainer", _plate(C_PANEL))
+	th.set_stylebox("normal", "Button", _box(Color("1c1c17"), Color("4a4432"), 1, 4))
+	th.set_stylebox("hover", "Button", _box(Color("2a281d"), C_ACCENT.darkened(0.2), 1, 4))
+	th.set_stylebox("pressed", "Button", _box(Color("3a321e"), C_ACCENT, 1, 4))
+	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	th.set_stylebox("disabled", "Button", _box(Color("121210"), Color("26241c"), 1, 4))
 	th.set_color("font_color", "Button", C_TEXT)
+	th.set_color("font_hover_color", "Button", Color("f4e4b0"))
 	th.set_color("font_disabled_color", "Button", Color("5a5648"))
-	th.set_stylebox("panel", "TabContainer", _box(Color(0, 0, 0, 0.3), Color("3a3424")))
-	th.set_stylebox("tab_selected", "TabContainer", _box(Color("2c2b20"), C_EDGE))
-	th.set_stylebox("tab_unselected", "TabContainer", _box(Color("141411"), Color("3a3424")))
-	th.set_stylebox("tab_hovered", "TabContainer", _box(Color("22211a"), Color("5a5236")))
-	th.set_color("font_selected_color", "TabContainer", Color("e8d890"))
+	th.set_stylebox("panel", "TabContainer", _box(Color(0, 0, 0, 0.25), C_EDGE, 1, 4))
+	var tsel := _box(Color("2a2619"), C_ACCENT, 0, 4)
+	tsel.border_width_bottom = 2
+	th.set_stylebox("tab_selected", "TabContainer", tsel)
+	th.set_stylebox("tab_unselected", "TabContainer", _box(Color(0, 0, 0, 0.0), Color(0, 0, 0, 0), 0, 4))
+	th.set_stylebox("tab_hovered", "TabContainer", _box(Color("1e1c14"), Color(0, 0, 0, 0), 0, 4))
+	th.set_color("font_selected_color", "TabContainer", Color("f0d890"))
 	th.set_color("font_unselected_color", "TabContainer", C_DIM)
-	th.set_stylebox("background", "ProgressBar", _box(Color("141411"), Color("3a3424")))
-	th.set_stylebox("fill", "ProgressBar", _box(Color("8a7a2a"), Color("8a7a2a")))
-	th.set_stylebox("panel", "ItemList", _box(Color(0, 0, 0, 0.3), Color("3a3424")))
+	th.set_color("font_hovered_color", "TabContainer", C_TEXT)
+	th.set_stylebox("background", "ProgressBar", _box(Color("161511"), Color(0, 0, 0, 0), 0, 3))
+	th.set_stylebox("fill", "ProgressBar", _box(C_ACCENT, Color(0, 0, 0, 0), 0, 3))
+	th.set_stylebox("panel", "ItemList", _box(Color(0, 0, 0, 0.3), C_EDGE, 1, 4))
+	th.set_stylebox("selected", "ItemList", _box(Color("2e2a1c"), C_ACCENT, 1, 3))
+	th.set_stylebox("selected_focus", "ItemList", _box(Color("2e2a1c"), C_ACCENT, 1, 3))
+	th.set_stylebox("hovered", "ItemList", _box(Color("1e1c15"), Color(0, 0, 0, 0), 0, 3))
+	th.set_stylebox("focus", "ItemList", StyleBoxEmpty.new())
+	th.set_constant("v_separation", "ItemList", 6)
+	th.set_stylebox("normal", "OptionButton", _box(Color("1c1c17"), Color("4a4432"), 1, 4))
+	th.set_stylebox("hover", "OptionButton", _box(Color("2a281d"), C_ACCENT.darkened(0.2), 1, 4))
+	th.set_stylebox("slider", "HSlider", _box(Color("24221a"), Color(0, 0, 0, 0), 0, 3, false, 2))
+	th.set_stylebox("grabber_area", "HSlider", _box(C_ACCENT.darkened(0.25), Color(0, 0, 0, 0), 0, 3, false, 2))
+	th.set_stylebox("grabber_area_highlight", "HSlider", _box(C_ACCENT, Color(0, 0, 0, 0), 0, 3, false, 2))
+	th.set_stylebox("separator", "HSeparator", _line(C_EDGE))
+	th.set_constant("separation", "HSeparator", 10)
+	th.set_stylebox("panel", "PopupMenu", _box(C_PANEL, C_EDGE, 1, 4))
 	_root.theme = th
 	_build_hud()
 	_build_inventory()
@@ -84,17 +120,106 @@ func _ready() -> void:
 	_build_inspect()
 	_build_pause()
 	_build_title()
+	_build_grain()
 	Game.notify.connect(_on_notify)
 	# the ending plays a few seconds after the subject is cured, so you see it happen
 	Game.cure_found.connect(func(): get_tree().create_timer(7.0).timeout.connect(_play_ending))
 
-func _box(bg: Color, edge: Color, w := 2) -> StyleBoxFlat:
+func _box(bg: Color, edge: Color, w := 2, radius := 0, shadow := false, margin := 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = edge
 	s.set_border_width_all(w)
-	s.set_content_margin_all(8)
+	s.set_corner_radius_all(radius)
+	s.set_content_margin_all(margin)
+	s.anti_aliasing = true
+	if shadow:
+		s.shadow_color = Color(0, 0, 0, 0.45)
+		s.shadow_size = 10
 	return s
+
+## A riveted metal plate: hard corners, a dark outer edge and a lighter worn top edge.
+func _plate(bg: Color, margin := 12) -> StyleBoxFlat:
+	var s := _box(bg, Color("3a362c"), 2, 2, true, margin)
+	s.border_width_bottom = 3
+	s.border_color = Color("3a362c")
+	s.expand_margin_top = 0
+	s.shadow_size = 6
+	s.shadow_color = Color(0, 0, 0, 0.55)
+	return s
+
+## Four rivets in the corners of a plate (added as an overlay child).
+func _rivets(p: Control) -> void:
+	var r := Control.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.draw.connect(func():
+		var m := 6.0
+		var pad := 10.0
+		var sz := p.size
+		var tl := r.global_position - p.global_position
+		for c in [Vector2(m, m), Vector2(sz.x - m, m), Vector2(m, sz.y - m), Vector2(sz.x - m, sz.y - m)]:
+			var at: Vector2 = c - tl
+			r.draw_circle(at + Vector2(0.6, 0.8), 2.6, Color(0, 0, 0, 0.6))
+			r.draw_circle(at, 2.4, Color("4a463c"))
+			r.draw_circle(at - Vector2(0.7, 0.7), 1.0, Color("8a8270")))
+	p.add_child(r)
+	p.resized.connect(r.queue_redraw)
+
+## Film grain, scanlines and a dark vignette over the whole screen.
+func _build_grain() -> void:
+	_grain = ColorRect.new()
+	_grain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+uniform float grain = 0.06;
+uniform float lines = 0.045;
+uniform float vignette = 0.55;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	float t = floor(TIME * 24.0);
+	float n = hash(floor(FRAGCOORD.xy / 1.5) + t * 17.0) - 0.5;
+	float scan = sin(FRAGCOORD.y * 3.14159) * 0.5 + 0.5;
+	vec2 d = uv - 0.5;
+	float v = smoothstep(0.35, 0.95, length(d * vec2(1.15, 1.0)));
+	float dark = v * vignette + scan * lines;
+	COLOR = vec4(vec3(0.5 + n), abs(n) * grain * 2.0);
+	COLOR = mix(COLOR, vec4(0.02, 0.018, 0.012, 1.0), clamp(dark, 0.0, 1.0));
+	COLOR.a = clamp(abs(n) * grain * 2.0 + dark, 0.0, 0.85);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_grain.material = m
+	_root.add_child(_grain)
+	_root.move_child(_grain, 0)   # under the interface: the world is grainy, the readouts stay crisp
+
+## Faint CRT scanlines behind a screen's content.
+func _scanlines() -> ColorRect:
+	var r := ColorRect.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+void fragment() {
+	float s = sin(FRAGCOORD.y * 3.14159 * 0.5) * 0.5 + 0.5;
+	float flick = 0.96 + 0.04 * sin(TIME * 50.0);
+	COLOR = vec4(0.0, 0.0, 0.0, s * 0.22 * flick);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	r.material = m
+	return r
+
+func _line(c: Color) -> StyleBoxLine:
+	var l := StyleBoxLine.new()
+	l.color = c
+	l.thickness = 1
+	return l
 
 func _label(text: String, size := 16, color := C_TEXT) -> Label:
 	var l := Label.new()
@@ -103,173 +228,361 @@ func _label(text: String, size := 16, color := C_TEXT) -> Label:
 	l.add_theme_color_override("font_color", color)
 	return l
 
+func _head(text: String, size := 16, color := C_TEXT) -> Label:
+	var l := _label(text, size, color)
+	l.add_theme_font_override("font", font_head)
+	return l
+
+## A segmented analog gauge (lit cells, like an old LED/lamp strip). It is a ProgressBar
+## underneath, so value/max_value work as usual; change its colour with _bar_color().
+func _bar(color: Color, height := 6) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(0, maxi(height, 5) + 2)
+	b.max_value = 1.0
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("fill", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	b.set_meta("color", color)
+	b.draw.connect(func():
+		var c: Color = b.get_meta("color")
+		var w := b.size.x
+		var h := b.size.y
+		b.draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, 0.55))
+		var cell := 7.0 if h <= 6.0 else 9.0
+		var n := maxi(1, int((w - 2.0) / cell))
+		var cw := (w - 2.0) / n
+		var f := b.value / maxf(0.0001, b.max_value)
+		var lit := int(round(f * n))
+		for i in n:
+			var r := Rect2(1.0 + i * cw + 0.5, 1.0, cw - 1.5, h - 2.0)
+			if i < lit:
+				b.draw_rect(r, c)
+				b.draw_rect(Rect2(r.position, Vector2(r.size.x, 1.0)), c.lightened(0.35))
+			else:
+				b.draw_rect(r, Color(c.darkened(0.75), 0.6)))
+	return b
+
+func _bar_color(b: ProgressBar, c: Color) -> void:
+	if b.get_meta("color") != c:
+		b.set_meta("color", c)
+		b.queue_redraw()
+
+## Turns "[E]", "[LMB]", "[Hold E]" in prompt text into amber keycaps.
+var _key_re: RegEx
+
+func _keycaps(text: String) -> String:
+	if _key_re == null:
+		_key_re = RegEx.new()
+		_key_re.compile("\\[(Hold )?([A-Z][A-Z0-9/]*)\\]")
+	var out := ""
+	var last := 0
+	for m in _key_re.search_all(text):
+		out += text.substr(last, m.get_start() - last)
+		if m.get_string(1) != "":
+			out += "[color=#7a7262]HOLD[/color] "
+		out += "[bgcolor=#b3a682][color=#15130e][b] %s [/b][/color][/bgcolor]" % m.get_string(2)
+		last = m.get_end()
+	return out + text.substr(last)
+
 # ================= HUD =================
+var _meters := {}            # name -> {box, name, val, bar}
+var _sub_rate: Label
+var _streak_badge: PanelContainer
+var _streak_lbl: Label
+var _last_streak := 0
+var _warn_panel: PanelContainer
+var _prompt_panel: PanelContainer
+var _targeting := false
+
+func _meter(parent: Control, title: String, color: Color) -> Dictionary:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	parent.add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var n := _head(title, 11, C_DIM)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(n)
+	var v := _label("", 12, C_TEXT)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(v)
+	var b := _bar(color, 5)
+	box.add_child(b)
+	return {"box": box, "name": n, "val": v, "bar": b}
+
+func _set_meter(key: String, value: String, frac: float, color := Color(0, 0, 0, 0)) -> void:
+	var m: Dictionary = _meters[key]
+	m["val"].text = value
+	m["bar"].value = clampf(frac, 0.0, 1.0)
+	if color.a > 0.0:
+		_bar_color(m["bar"], color)
+
 func _build_hud() -> void:
 	var tl := PanelContainer.new()
 	_hud_panel = tl
-	tl.position = Vector2(16, 16)
-	tl.custom_minimum_size = Vector2(300, 0)
+	tl.position = Vector2(18, 18)
+	tl.custom_minimum_size = Vector2(290, 0)
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl.add_theme_stylebox_override("panel", _plate(C_BG, 16))
 	_root.add_child(tl)
+	_rivets(tl)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
 	tl.add_child(v)
-	_money = _label("$0", 30, Color("e8d890"))
+	v.add_child(_head("FUNDS", 10, C_DIM))
+	_money = _head("$0", 30, Color("e4d4a0"))
 	v.add_child(_money)
-	_rate = _label("$0/s", 15, C_GOOD)
-	v.add_child(_rate)
-	_lifetime = _label("", 13, C_DIM)
+	var rr := HBoxContainer.new()
+	v.add_child(rr)
+	_rate = _label("$0/s", 13, C_GOOD)
+	_rate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rr.add_child(_rate)
+	_sub_rate = _label("", 13, C_DIM)
+	rr.add_child(_sub_rate)
+	_lifetime = _label("", 11, C_DIM)
+	_lifetime.visible = false   # lifetime totals live in the terminal's RECORDS tab
 	v.add_child(_lifetime)
 	v.add_child(HSeparator.new())
-	_weight_lbl = _label("", 14)
-	v.add_child(_weight_lbl)
-	_weight_bar = ProgressBar.new()
-	_weight_bar.show_percentage = false
-	_weight_bar.custom_minimum_size = Vector2(0, 10)
-	v.add_child(_weight_bar)
-	_status = _label("", 13, C_DIM)
+	_meters["bag"] = _meter(v, "BAG", C_GOOD)
+	_weight_lbl = _meters["bag"]["name"]
+	_weight_bar = _meters["bag"]["bar"]
+	v.add_child(HSeparator.new())
+	_meters["grinder"] = _meter(v, "GRINDER HOPPER", C_ACCENT)
+	_meters["storage"] = _meter(v, "STORAGE", Color("9a8e6a"))
+	_meters["power"] = _meter(v, "POWER", Color("a8a890"))
+	_meters["plasma"] = _meter(v, "PLASMA TANKS", C_BLOOD)
+	_meters["fuel"] = _meter(v, "GENERATOR BLOOD", Color("c84030"))
+	_status = _label("", 11, C_DIM)   # kept for anything still writing status text
+	_status.visible = false
 	v.add_child(_status)
 	v.add_child(HSeparator.new())
-	_depth = _label("", 13, Color("c0a060"))
+	_depth = _label("", 12, Color("c0a060"))
 	v.add_child(_depth)
-	_cure_lbl = _label("CURE SIGNAL", 13, Color("40ffb0"))
-	v.add_child(_cure_lbl)
-	_cure_bar = ProgressBar.new()
-	_cure_bar.show_percentage = false
-	_cure_bar.custom_minimum_size = Vector2(0, 8)
-	_cure_bar.add_theme_stylebox_override("fill", _box(Color("1a8a5a"), Color("40ffb0"), 1))
-	v.add_child(_cure_bar)
-	# crosshair
-	_crosshair = ColorRect.new()
-	_crosshair.color = Color(1, 1, 1, 0.6)
-	_crosshair.size = Vector2(4, 4)
+	_meters["cure"] = _meter(v, "CURE SIGNAL", C_CURE)
+	_cure_lbl = _meters["cure"]["name"]
+	_cure_lbl.add_theme_color_override("font_color", C_CURE.darkened(0.2))
+	_cure_bar = _meters["cure"]["bar"]
+	# crosshair: a dot that grows a ring when you look at something usable
+	_crosshair = Control.new()
 	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	_crosshair.position = Vector2(-2, -2)
+	_crosshair.size = Vector2(24, 24)
+	_crosshair.position = Vector2(-12, -12)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crosshair.draw.connect(func():
+		var c := Vector2(12, 12)
+		_crosshair.draw_circle(c, 2.6, Color(0, 0, 0, 0.6))
+		_crosshair.draw_circle(c, 1.7, Color(C_TEXT, 0.9))
+		if _targeting:
+			for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				_crosshair.draw_line(c + d * 6.0, c + d * 10.0, Color(0, 0, 0, 0.6), 3.0)
+				_crosshair.draw_line(c + d * 6.0, c + d * 10.0, C_PLAQUE, 1.5))
 	_root.add_child(_crosshair)
-	# prompt
+	# prompt: a dark pill under the crosshair with keycaps
+	_prompt_panel = PanelContainer.new()
+	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill := _box(Color(0.055, 0.052, 0.045, 0.9), Color("1a1814"), 2, 2, true, 9)
+	pill.shadow_size = 4
+	pill.content_margin_left = 18
+	pill.content_margin_right = 18
+	_prompt_panel.add_theme_stylebox_override("panel", pill)
+	_prompt_panel.visible = false
+	_root.add_child(_prompt_panel)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 6)
+	_prompt_panel.add_child(pv)
 	_prompt = RichTextLabel.new()
 	_prompt.bbcode_enabled = true
 	_prompt.fit_content = true
 	_prompt.scroll_active = false
-	_prompt.set_anchors_preset(Control.PRESET_CENTER)
-	_prompt.size = Vector2(700, 40)
-	_prompt.position = Vector2(-350, 40)
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt.add_theme_font_override("normal_font", font)
-	_prompt.add_theme_font_size_override("normal_font_size", 17)
+	_prompt.add_theme_font_size_override("normal_font_size", 15)
 	_prompt.add_theme_color_override("default_color", C_TEXT)
-	_prompt.add_theme_constant_override("outline_size", 6)
-	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
-	_root.add_child(_prompt)
-	_hold = ProgressBar.new()
-	_hold.set_anchors_preset(Control.PRESET_CENTER)
-	_hold.size = Vector2(220, 8)
-	_hold.position = Vector2(-110, 22)
-	_hold.show_percentage = false
-	_hold.max_value = 1.0
+	pv.add_child(_prompt)
+	_hold = _bar(C_ACCENT, 4)
 	_hold.visible = false
-	_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_hold)
-	# notification feed
+	pv.add_child(_hold)
+	# streak badge and warning banner, top centre
+	var top := VBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	top.position = Vector2(-250, 18)
+	top.size = Vector2(500, 0)
+	top.alignment = BoxContainer.ALIGNMENT_BEGIN
+	top.add_theme_constant_override("separation", 8)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(top)
+	_streak_badge = PanelContainer.new()
+	var sb := _box(Color("231c10", 0.95), Color("6a5634"), 2, 2, true, 8)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	_streak_badge.add_theme_stylebox_override("panel", sb)
+	_streak_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_streak_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_streak_badge.visible = false
+	top.add_child(_streak_badge)
+	_streak_lbl = _head("", 16, Color("e8c070"))
+	_streak_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_streak_badge.add_child(_streak_lbl)
+	_warn_panel = PanelContainer.new()
+	var wb := _box(Color("2a0e0a", 0.95), Color("7a2a1a"), 2, 2, true, 8)
+	wb.content_margin_left = 18
+	wb.content_margin_right = 18
+	_warn_panel.add_theme_stylebox_override("panel", wb)
+	_warn_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_warn_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warn_panel.visible = false
+	top.add_child(_warn_panel)
+	_power_warn = _head("", 14, Color("f0a080"))
+	_power_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_warn_panel.add_child(_power_warn)
+	# notification toasts, top right
 	_feed = VBoxContainer.new()
 	_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_feed.position = Vector2(-470, 16)
-	_feed.size = Vector2(450, 0)
+	_feed.position = Vector2(-438, 18)
+	_feed.size = Vector2(420, 0)
 	_feed.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_feed.add_theme_constant_override("separation", 6)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_feed)
-	# power warning
-	_power_warn = _label("", 22, C_BAD)
-	_power_warn.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_power_warn.position = Vector2(-200, 70)
-	_power_warn.size = Vector2(400, 30)
-	_power_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_root.add_child(_power_warn)
-	# key hints
-	var hint := _label("WASD move  SHIFT sprint  E use/dig/bag  LMB grab/throw  RMB suck  Q fire tank  TAB inventory  F flashlight  ESC menu", 12, Color(0.6, 0.58, 0.5, 0.6))
-	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hint.position = Vector2(16, -28)
-	_root.add_child(hint)
-	_hint_lbl = hint
-	_fps_lbl = _label("", 13, Color("9ad070"))
+	# key hints, bottom centre, as keycaps
+	_hint_rt = RichTextLabel.new()
+	_hint_rt.bbcode_enabled = true
+	_hint_rt.fit_content = true
+	_hint_rt.scroll_active = false
+	_hint_rt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_hint_rt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint_rt.size = Vector2(1100, 24)
+	_hint_rt.position = Vector2(-550, -34)
+	_hint_rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_rt.add_theme_font_override("normal_font", font)
+	_hint_rt.add_theme_font_size_override("normal_font_size", 11)
+	_hint_rt.add_theme_color_override("default_color", Color(0.8, 0.76, 0.64, 0.9))
+	_root.add_child(_hint_rt)
+	_hint_lbl = _label("", 1)   # legacy handle: visibility is mirrored onto _hint_rt
+	_hint_lbl.visible = false
+	_fps_lbl = _label("", 12, C_GOOD)
 	_fps_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_fps_lbl.position = Vector2(-110, -28)
+	_fps_lbl.position = Vector2(-90, -30)
 	_fps_lbl.visible = false
 	_root.add_child(_fps_lbl)
 
+var _hint_rt: RichTextLabel
+
 func set_prompt(text: String) -> void:
-	if _prompt.text != text:
-		_prompt.text = "[center]" + text + "[/center]" if text != "" else ""
+	var t := ("[center]" + _keycaps(text) + "[/center]") if text != "" else ""
+	if _prompt.text != t:
+		_prompt.text = t
+		_prompt_panel.visible = t != ""
+		_prompt_panel.reset_size()
+		_targeting = t != ""
+		_crosshair.queue_redraw()
 
 func set_hold(p: float) -> void:
 	_hold.visible = p >= 0.0
 	_hold.value = clampf(p, 0.0, 1.0)
+	if p >= 0.0 and not _prompt_panel.visible:
+		_prompt_panel.visible = true
 
 func _on_notify(text: String, color: Color) -> void:
-	var l := _label(text, 15, color)
+	var card := PanelContainer.new()
+	var st := _box(Color(0.055, 0.052, 0.045, 0.9), color.darkened(0.35), 0, 2, false, 7)
+	st.border_width_left = 3
+	st.content_margin_left = 12
+	card.add_theme_stylebox_override("panel", st)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label("> " + text, 13, color.lerp(C_TEXT, 0.55))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	l.custom_minimum_size = Vector2(450, 0)
-	l.add_theme_constant_override("outline_size", 5)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	_feed.add_child(l)
-	if _feed.get_child_count() > 7:
+	l.custom_minimum_size = Vector2(396, 0)
+	card.add_child(l)
+	_feed.add_child(card)
+	if _feed.get_child_count() > 6:
 		_feed.get_child(0).queue_free()
-	var tw := l.create_tween()  # bound to the label: dies with it
+	card.modulate.a = 0.0
+	var tw := card.create_tween()  # bound to the card: dies with it
+	tw.tween_property(card, "modulate:a", 1.0, 0.18)
 	tw.tween_interval(6.0)
-	tw.tween_property(l, "modulate:a", 0.0, 1.5)
-	tw.tween_callback(l.queue_free)
+	tw.tween_property(card, "modulate:a", 0.0, 1.2)
+	tw.tween_callback(card.queue_free)
 
 func _process(delta: float) -> void:
 	var st: Dictionary = Game.stats
 	_money.text = Game.money_str(Game.state["money"])
-	_rate.text = "%s/s   x%.2f value" % [Game.money_str(Game.earn_rate), st["value_mult"]]
-	_lifetime.text = "Lifetime %s   Processed %d" % [Game.money_str(Game.state["lifetime"]), Game.state["processed"]]
+	_rate.text = "+%s/s" % Game.money_str(Game.earn_rate)
+	_sub_rate.text = "x%.2f value" % st["value_mult"]
+	_lifetime.text = "Lifetime %s  ·  %d processed" % [Game.money_str(Game.state["lifetime"]), Game.state["processed"]]
 	var w := Game.inv_weight()
-	_weight_lbl.text = "%s  %.1f / %.1f kg  (%d items)" % [st["gear_name"].to_upper(), w, st["carry_cap"], Game.state["inventory"].size()]
-	_weight_bar.max_value = st["carry_cap"]
-	_weight_bar.value = w
+	var wf := w / maxf(0.01, float(st["carry_cap"]))
+	_weight_lbl.text = st["gear_name"].to_upper()
+	_set_meter("bag", "%.1f / %.0f kg  ·  %d" % [w, st["carry_cap"], Game.state["inventory"].size()], wf,
+		C_GOOD if wf < 0.7 else (C_ACCENT if wf < 0.95 else C_BAD))
 	if world and world.grinder:
 		var g: Grinder = world.grinder
-		_status.text = "GRINDER %s  hopper %d/%d  ch %d  x%.2f speed\nSTORAGE %d/%d   POWER %.0f/%.0f kW%s\nPLASMA %.1f/%d L   GENERATOR %.1f/%d L%s" % [
-			"OVERDRIVE" if Game.overdrive() else "ON", g.queue.size(), st["input_cap"], st["chambers"], Game.grind_speed(),
-			Game.state["storage"].size(), st["storage_cap"], st["power_draw"], st["power_cap"],
-			"  [LOW]" if st["power_ratio"] < 1.0 else "",
-			float(Game.state["plasma"]), int(st["plasma_cap"]), float(Game.state["gen_fuel"]), int(Game.GEN_FUEL_CAP),
-			"  BLOOD OVERDRIVE" if Game.overdrive() else ""]
-		if Game.streak >= 2 and Game.streak_bonus() > 0.0:
-			_status.text += "\nSTREAK x%d  +%d%% value" % [Game.streak, int(round(Game.streak_bonus() * 100.0))]
+		var od := Game.overdrive()
+		_meters["grinder"]["name"].text = "GRINDER  OVERDRIVE" if od else "GRINDER"
+		_meters["grinder"]["name"].add_theme_color_override("font_color", Color("e06a4a") if od else C_DIM)
+		_set_meter("grinder", "%d / %d  ·  x%.2f" % [g.queue.size(), st["input_cap"], Game.grind_speed()], float(g.queue.size()) / maxf(1.0, st["input_cap"]))
+		_set_meter("storage", "%d / %d" % [Game.state["storage"].size(), st["storage_cap"]], float(Game.state["storage"].size()) / maxf(1.0, st["storage_cap"]))
+		var low: bool = st["power_ratio"] < 1.0
+		_set_meter("power", "%.0f / %.0f kW%s" % [st["power_draw"], st["power_cap"], "  LOW" if low else ""], st["power_draw"] / maxf(0.01, st["power_cap"]), C_BAD if low else Color("a8a890"))
+		var has_tanks: bool = st["plasma_tanks"] > 0
+		_meters["plasma"]["box"].visible = has_tanks
+		_meters["fuel"]["box"].visible = has_tanks or float(Game.state["gen_fuel"]) > 0.0
+		if has_tanks:
+			_set_meter("plasma", "%.1f / %d L" % [float(Game.state["plasma"]), int(st["plasma_cap"])], float(Game.state["plasma"]) / maxf(1.0, st["plasma_cap"]))
+		_set_meter("fuel", "%.1f / %d L" % [float(Game.state["gen_fuel"]), int(Game.GEN_FUEL_CAP)], float(Game.state["gen_fuel"]) / Game.GEN_FUEL_CAP,
+			Color("ff5040") if od else Color("7a3a30"))
+	# streak badge pops every time the streak grows
+	var on_streak := Game.streak >= 2 and Game.streak_bonus() > 0.0
+	_streak_badge.visible = on_streak
+	if on_streak:
+		_streak_lbl.text = "STREAK x%d   +%d%% VALUE" % [Game.streak, int(round(Game.streak_bonus() * 100.0))]
+		if Game.streak != _last_streak:
+			_streak_badge.pivot_offset = _streak_badge.size / 2.0
+			_streak_badge.scale = Vector2.ONE * 1.18
+			create_tween().tween_property(_streak_badge, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		_streak_badge.modulate.a = clampf(Game.streak_left / 1.0, 0.35, 1.0)
+	_last_streak = Game.streak
 	_depth.text = ""
+	_depth.visible = false
 	if world and world.field and player:
 		var f: JunkField = world.field
 		var pp: Vector3 = player.global_position
 		var dc := f.col_at(pp.x, pp.z)
 		var dd := f.depth_dug(dc)
 		if dd >= 0.5 and absf(pp.y - f.surface_of(dc)) < 2.0:
+			_depth.visible = true
 			if dd >= JunkField.DEEP_TIER:
-				_depth.text = "DEPTH %.1f m  -  SEALED LAYER" % dd
+				_depth.text = "DEPTH %.1f m  ·  SEALED LAYER" % dd
 				_depth.add_theme_color_override("font_color", Color("80ff90"))
 			else:
-				_depth.text = "DEPTH %.1f m  (sealed layer at %.0f m)" % [dd, JunkField.DEEP_TIER]
+				_depth.text = "DEPTH %.1f m  ·  sealed layer at %.0f m" % [dd, JunkField.DEEP_TIER]
 				_depth.add_theme_color_override("font_color", Color("c0a060"))
-	_cure_bar.value = Game.cure_signal() * 100.0
 	var notes: int = Game.state["notes"].size()
-	_cure_lbl.text = "CURE SIGNAL  %d/%d notes%s" % [notes, LoreDB.NOTES.size(), "  - DIG DEEPER" if notes >= 3 and not st["restricted"] else ""]
+	_cure_lbl.text = "CURE SIGNAL%s" % ("  ·  DIG DEEPER" if notes >= 3 and not st["restricted"] else "")
+	_set_meter("cure", "%d / %d notes" % [notes, LoreDB.NOTES.size()], Game.cure_signal())
 	if Game.state["cure_found"]:
-		_cure_lbl.text = "THE CURE - RECOVERED"
+		_cure_lbl.text = "THE CURE  ·  RECOVERED"
 	var warn := ""
 	if not Game.power_on:
 		warn = "POWER OUTAGE"
 	elif world and world.grinder.jammed:
 		warn = "GRINDER JAMMED"
 	elif world and world.conveyor and world.conveyor.dry and Game.stats["auto_feed"] and not Game.state["storage"].is_empty():
-		warn = "FEEDER DRY - NO PLASMA IN THE TANKS" if Game.stats["feeder_line"] else "FEEDER DEAD - BUY THE FEEDER PLASMA LINE"
+		warn = "FEEDER DRY  ·  NO PLASMA IN THE TANKS" if Game.stats["feeder_line"] else "FEEDER DEAD  ·  BUY THE FEEDER PLASMA LINE"
 	if Game.loot_boost > 1.0:
 		warn = "DISCOVERY SURGE" if warn == "" else warn
 	if Game.value_buff > 0.0 and warn == "":
-		warn = "LAB FINDINGS: x2 VALUE  %ds" % int(Game.value_buff)
+		warn = "LAB FINDINGS  ·  x2 VALUE  %ds" % int(Game.value_buff)
 	_power_warn.text = warn
-	_power_warn.visible = warn != "" and fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.7
-	_crosshair.visible = not is_modal() and not _inspect_panel.visible and Settings.get_v("show_crosshair")
+	_warn_panel.visible = warn != "" and _hud_panel.visible
+	_warn_panel.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
+	var show_cross: bool = not is_modal() and not _inspect_panel.visible and Settings.get_v("show_crosshair")
+	_crosshair.visible = show_cross
+	_prompt_panel.position = Vector2(_root.size.x / 2.0 - _prompt_panel.size.x / 2.0, _root.size.y / 2.0 + 34.0)
 	_unstuck_cd = maxf(0.0, _unstuck_cd - delta)
 	if _fps_lbl.visible:
 		_fps_lbl.text = "%d FPS" % Engine.get_frames_per_second()
@@ -341,9 +654,18 @@ func _center_panel(size: Vector2) -> PanelContainer:
 # ================= inventory =================
 func _build_inventory() -> void:
 	_inv_panel = _center_panel(Vector2(860, 520))
+	_inv_panel.add_theme_stylebox_override("panel", _plate(C_PANEL, 20))
+	_rivets(_inv_panel)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
 	_inv_panel.add_child(v)
-	v.add_child(_label("INVENTORY  -  [TAB] close", 20, Color("e8d890")))
+	var hr := HBoxContainer.new()
+	v.add_child(hr)
+	var ht := _head("BAG CONTENTS", 20, Color("e4d4a0"))
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hr.add_child(ht)
+	hr.add_child(_label("[TAB] CLOSE", 11, C_DIM))
+	v.add_child(HSeparator.new())
 	var h := HBoxContainer.new()
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(h)
@@ -435,33 +757,60 @@ func _inv_inspect() -> void:
 	player.inspect(id, -1)
 
 # ================= terminal =================
+const T_GREEN := Color("e8b060")   # warm amber phosphor
+const T_DIM := Color("8a6a3a")
+const T_BG := Color(0.035, 0.025, 0.012, 0.98)
+var _term_cat_tabs := {}     # category id -> tab index
+
 func _build_terminal() -> void:
-	_term_panel = _center_panel(Vector2(1000, 640))
-	_term_panel.add_theme_stylebox_override("panel", _box(Color(0.02, 0.06, 0.03, 0.96), Color("2a8a4a")))
+	_term_panel = _center_panel(Vector2(1040, 660))
+	var tp := _box(T_BG, Color("1a1814"), 10, 4, true, 22)
+	tp.border_color = Color("24211b")   # a thick metal bezel round the screen
+	_term_panel.add_theme_stylebox_override("panel", tp)
+	_term_panel.add_child(_scanlines())
+	_rivets(_term_panel)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
 	_term_panel.add_child(v)
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 14)
 	v.add_child(top)
-	var title := _label("SITE 9 // HALVORSEN WASTE SERVICES TERMINAL", 18, Color("6aff9a"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	_term_money = _label("", 20, Color("e8d890"))
-	top.add_child(_term_money)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_theme_constant_override("separation", 2)
+	top.add_child(tv)
+	tv.add_child(_head("HALVORSEN WASTE SERVICES", 20, T_GREEN))
+	tv.add_child(_label("SITE 9 TERMINAL  ·  %d upgrade tiers on record  ·  [ESC] log off" % UpgradeDB.total_tiers(), 11, T_DIM))
+	var mp := PanelContainer.new()
+	mp.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.45), Color("5a4420"), 1, 2, false, 8))
+	top.add_child(mp)
+	_term_money = _head("", 22, Color("ffd890"))
+	mp.add_child(_term_money)
 	var close := Button.new()
-	close.text = " X "
+	close.text = "X"
+	close.custom_minimum_size = Vector2(40, 40)
 	close.pressed.connect(_close_all)
 	top.add_child(close)
-	v.add_child(_label("%d upgrade tiers on record. [ESC] to log off." % UpgradeDB.total_tiers(), 12, Color("3a8a5a")))
 	_term_tabs = TabContainer.new()
 	_term_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_term_tabs.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.25), Color("4a3418"), 1, 2, false, 10))
+	var ts := _box(Color("2a1c0a"), T_GREEN, 0, 2, false, 8)
+	ts.border_width_bottom = 2
+	_term_tabs.add_theme_stylebox_override("tab_selected", ts)
+	_term_tabs.add_theme_color_override("font_selected_color", T_GREEN)
+	_term_tabs.add_theme_color_override("font_unselected_color", T_DIM)
+	_term_tabs.add_theme_color_override("font_hovered_color", Color("f0d0a0"))
+	_term_tabs.add_theme_font_size_override("font_size", 13)
 	v.add_child(_term_tabs)
 	for cat in UpgradeDB.CATEGORIES:
 		var sc := ScrollContainer.new()
 		sc.name = cat["name"]
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_term_tabs.add_child(sc)
+		_term_cat_tabs[cat["id"]] = _term_tabs.get_tab_count() - 1
 		var list := VBoxContainer.new()
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 8)
 		sc.add_child(list)
 		for u in UpgradeDB.UPGRADES:
 			if u["cat"] != cat["id"]:
@@ -475,8 +824,8 @@ func _build_terminal() -> void:
 	_records.fit_content = true
 	_records.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_records.add_theme_font_override("normal_font", font)
-	_records.add_theme_font_override("bold_font", font)
-	_records.add_theme_color_override("default_color", Color("a0d8b0"))
+	_records.add_theme_font_override("bold_font", font_head)
+	_records.add_theme_color_override("default_color", Color("e0c090"))
 	_records.meta_clicked.connect(_on_record_link)
 	rec_scroll.add_child(_records)
 	_protocol = VBoxContainer.new()
@@ -486,32 +835,76 @@ func _build_terminal() -> void:
 
 func _upgrade_row(u: Dictionary) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _box(Color(0, 0.1, 0.04, 0.5), Color("1a4a2a"), 1))
+	var card := _box(Color(0.08, 0.05, 0.02, 0.55), Color("4a3418"), 1, 2, false, 12)
+	card.border_width_left = 4
+	p.add_theme_stylebox_override("panel", card)
 	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
 	p.add_child(h)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 4)
 	h.add_child(info)
-	var name_l := _label(u["name"], 17, Color("c8f0d0"))
-	info.add_child(name_l)
-	var desc := _label(u["desc"], 13, Color("6a9a7a"))
+	var nr := HBoxContainer.new()
+	info.add_child(nr)
+	var name_l := _head(u["name"].to_upper(), 14, Color("f8e0b0"))
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nr.add_child(name_l)
+	var lvl := _label("", 12, T_DIM)
+	nr.add_child(lvl)
+	var bar := _bar(T_GREEN.darkened(0.3), 3)
+	info.add_child(bar)
+	var desc := _label(u["desc"], 12, Color("a8884e"))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD
 	info.add_child(desc)
-	var eff := _label("", 13, Color("e8d890"))
+	var eff := RichTextLabel.new()
+	eff.bbcode_enabled = true
+	eff.fit_content = true
+	eff.scroll_active = false
+	eff.add_theme_font_override("normal_font", font)
+	eff.add_theme_font_size_override("normal_font_size", 13)
+	eff.add_theme_color_override("default_color", Color("e8d890"))
 	info.add_child(eff)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(190, 56)
+	btn.custom_minimum_size = Vector2(170, 64)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.add_theme_font_override("font", font_head)
+	btn.add_theme_font_size_override("font_size", 15)
 	btn.pressed.connect(func(): _buy(u["id"]))
 	h.add_child(btn)
-	_term_rows[u["id"]] = {"name": name_l, "eff": eff, "btn": btn}
+	_term_rows[u["id"]] = {"name": name_l, "lvl": lvl, "bar": bar, "eff": eff, "btn": btn, "card": card, "state": ""}
 	return p
+
+func _style_buy(btn: Button, state: String) -> void:
+	var c: Color
+	match state:
+		"buy": c = Color("d89a40")
+		"poor": c = Color("5a4630")
+		"max": c = Color("8a7a5a")
+		_: c = Color("2e2820")
+	var n := _box(Color(c, 0.22), c, 1, 6, false, 8)
+	var hv := _box(Color(c, 0.4), c.lightened(0.3), 1, 6, false, 8)
+	var pr := _box(Color(c, 0.6), c.lightened(0.5), 1, 6, false, 8)
+	btn.add_theme_stylebox_override("normal", n)
+	btn.add_theme_stylebox_override("hover", hv)
+	btn.add_theme_stylebox_override("pressed", pr)
+	btn.add_theme_stylebox_override("disabled", n)
+	var fc: Color = {"buy": Color("ffe8c0"), "poor": Color("8a7458"), "max": Color("c8b890")}.get(state, Color("5a5040"))
+	btn.add_theme_color_override("font_color", fc)
+	btn.add_theme_color_override("font_disabled_color", fc)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 
 func _buy(id: String) -> void:
 	if Game.try_buy(id):
 		Sfx.play("beep", -4.0, 0.0)
 		Sfx.play("cash", -8.0, 0.0)
 		var u := UpgradeDB.get_upgrade(id)
-		Game.say("Purchased: %s (Lv %d)" % [u["name"], Game.level(id)], Color("6aff9a"))
+		Game.say("Purchased: %s (Lv %d)" % [u["name"], Game.level(id)], Color("e8b060"))
+		var r: Dictionary = _term_rows[id]
+		var b: Button = r["btn"]
+		b.pivot_offset = b.size / 2.0
+		b.scale = Vector2.ONE * 0.92
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
 	else:
 		Sfx.play("deny", -6.0, 0.0)
 	_refresh_terminal(true)
@@ -522,28 +915,45 @@ func open_terminal() -> void:
 	_show_modal(_term_panel)
 
 func _refresh_terminal(full := false) -> void:
-	_term_money.text = Game.money_str(Game.state["money"]) + "  "
+	_term_money.text = Game.money_str(Game.state["money"])
+	var can_buy := {}
 	for id in _term_rows:
 		var r: Dictionary = _term_rows[id]
 		var u := UpgradeDB.get_upgrade(id)
 		var s := Game.upgrade_state(id)
 		var l: int = s["level"]
-		r["name"].text = "%s   [Lv %d/%d]" % [u["name"], l, u["max"]]
+		r["lvl"].text = "LV %d / %d" % [l, u["max"]]
+		r["bar"].value = float(l) / maxf(1.0, float(u["max"]))
+		var state := ""
 		if s["maxed"]:
-			r["eff"].text = "Current: %s   (MAX)" % UpgradeDB.effect_text(id, l)
+			state = "max"
+			r["eff"].text = "%s   [color=#8a7a5a]MAXED[/color]" % UpgradeDB.effect_text(id, l)
 			r["btn"].text = "MAXED"
-			r["btn"].disabled = true
 		elif s["locked"]:
+			state = "lock"
 			var reqs: Array = []
 			for k in u["req"]:
-				reqs.append(UpgradeDB.get_upgrade(k)["name"])
-			r["eff"].text = "Requires: " + ", ".join(reqs)
+				if Game.level(k) < int(u["req"][k]):
+					reqs.append(UpgradeDB.get_upgrade(k)["name"])
+			r["eff"].text = "[color=#6a5a44]NEEDS: %s[/color]" % ", ".join(reqs)
 			r["btn"].text = "LOCKED"
-			r["btn"].disabled = true
 		else:
-			r["eff"].text = "%s  ->  %s" % [UpgradeDB.effect_text(id, l), UpgradeDB.effect_text(id, l + 1)]
-			r["btn"].text = "BUY\n" + Game.money_str(s["cost"])
-			r["btn"].disabled = not s["affordable"]
+			state = "buy" if s["affordable"] else "poor"
+			if s["affordable"]:
+				can_buy[u["cat"]] = int(can_buy.get(u["cat"], 0)) + 1
+			r["eff"].text = "%s  [color=#e8b060]>>[/color]  [color=#ffe8c0]%s[/color]" % [UpgradeDB.effect_text(id, l), UpgradeDB.effect_text(id, l + 1)]
+			r["btn"].text = "BUY\n%s" % Game.money_str(s["cost"])
+		r["btn"].disabled = state != "buy"
+		if r["state"] != state:
+			r["state"] = state
+			_style_buy(r["btn"], state)
+			var edge: Color = {"buy": Color("e8a040"), "poor": Color("5a4020"), "max": Color("8a7a5a")}.get(state, Color("2e2820"))
+			(r["card"] as StyleBoxFlat).border_color = edge
+			r["name"].add_theme_color_override("font_color", Color("6a5a44") if state == "lock" else Color("f8e0b0"))
+			_bar_color(r["bar"], Color("8a7a5a") if state == "max" else T_GREEN.darkened(0.2))
+	for cat in UpgradeDB.CATEGORIES:
+		var n: int = can_buy.get(cat["id"], 0)
+		_term_tabs.set_tab_title(_term_cat_tabs[cat["id"]], cat["name"] + ("  %d" % n if n > 0 else ""))
 	if full:
 		_refresh_records()
 		_refresh_protocol()
@@ -597,14 +1007,14 @@ func _refresh_protocol() -> void:
 	for c in _protocol.get_children():
 		c.queue_free()
 	var p: Dictionary = Game.state["prestige"]
-	var txt := _label("DECONTAMINATION PROTOCOL (New Game+)", 20, Color("6aff9a"))
+	var txt := _label("DECONTAMINATION PROTOCOL (New Game+)", 20, Color("e8b060"))
 	_protocol.add_child(txt)
 	var body := _label("Burn the site down to bare mud and start over with what you have learned.\n" +
 		"Resets money, upgrades, inventory and records. Keeps HOPE.\n\n" +
 		"Each HOPE: +10% material value, +5% search speed (permanent).\n" +
 		"Recovering THE CURE grants +10 HOPE and doubles all value forever.\n\n" +
 		"Available after %s lifetime earnings or after recovering the cure.\n\n" % Game.money_str(1000000) +
-		"Current HOPE: %d    Cycles: %d    Cures: %d\nHOPE gained if you reset now: +%d" % [p["hope"], p["runs"], p["cures"], Game.prestige_gain()], 15, Color("a0d8b0"))
+		"Current HOPE: %d    Cycles: %d    Cures: %d\nHOPE gained if you reset now: +%d" % [p["hope"], p["runs"], p["cures"], Game.prestige_gain()], 15, Color("e0c090"))
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_protocol.add_child(body)
 	var b := Button.new()
@@ -677,6 +1087,8 @@ func _build_pause() -> void:
 	_pause_dim.visible = false
 	_root.add_child(_pause_dim)
 	_pause_panel = _center_panel(Vector2(940, 620))
+	_pause_panel.add_theme_stylebox_override("panel", _plate(C_PANEL, 22))
+	_rivets(_pause_panel)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
 	_pause_panel.add_child(h)
@@ -685,7 +1097,7 @@ func _build_pause() -> void:
 	left.custom_minimum_size = Vector2(230, 0)
 	left.add_theme_constant_override("separation", 8)
 	h.add_child(left)
-	left.add_child(_label("PAUSED", 28, Color("e8d890")))
+	left.add_child(_head("PAUSED", 28, Color("e4d4a0")))
 	var sub := _label("The pit waits. Nothing runs while you are away.", 12, C_DIM)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(sub)
@@ -711,7 +1123,7 @@ func _build_pause() -> void:
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(right)
-	right.add_child(_label("SETTINGS", 18, Color("e8d890")))
+	right.add_child(_head("SETTINGS", 16, Color("e4d4a0")))
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(tabs)
@@ -758,6 +1170,7 @@ func _build_pause() -> void:
 	_check_row(it, "Show HUD", "show_hud")
 	_check_row(it, "Show key hints", "show_hints")
 	_check_row(it, "Show crosshair", "show_crosshair")
+	_check_row(it, "Film grain, scanlines and vignette", "film_grain")
 	# footer
 	var foot := HBoxContainer.new()
 	right.add_child(foot)
@@ -862,11 +1275,18 @@ func _sync_settings() -> void:
 	if _hud_panel:
 		_hud_panel.visible = Settings.get_v("show_hud")
 		_hint_lbl.visible = Settings.get_v("show_hints")
-		var k := func(a): return Settings.bind_label(a).to_upper()
-		_hint_lbl.text = "%s%s%s%s move  %s sprint  %s use/dig/bag  %s grab/throw  %s suck  %s drop from bag  %s fire tank  %s inventory  %s flashlight  ESC menu" % [
+		_hint_rt.visible = _hint_lbl.visible
+		var k := func(a): return _cap(Settings.bind_label(a).to_upper())
+		_hint_rt.text = "[center]%s%s%s%s move   %s sprint   %s use / dig / bag   %s grab / throw   %s suck   %s drop   %s fire   %s bag   %s light   %s menu[/center]" % [
 			k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right"), k.call("sprint"),
-			k.call("interact"), _short(k.call("grab")), _short(k.call("suck")), k.call("drop"), k.call("shoot"), k.call("inventory"), k.call("flashlight")]
+			k.call("interact"), _cap(_short(Settings.bind_label("grab").to_upper())), _cap(_short(Settings.bind_label("suck").to_upper())), k.call("drop"), k.call("shoot"), k.call("inventory"), k.call("flashlight"), _cap("ESC")]
 		_fps_lbl.visible = Settings.get_v("show_fps")
+	if _grain:
+		_grain.visible = Settings.get_v("film_grain")
+
+## A small dim keycap for the hint bar.
+func _cap(k: String) -> String:
+	return "[bgcolor=#5a5444][color=#e8dcb8] %s [/color][/bgcolor]" % k
 
 func _short(lbl: String) -> String:
 	return {"LEFT MOUSE": "LMB", "RIGHT MOUSE": "RMB", "MIDDLE MOUSE": "MMB"}.get(lbl, lbl)
@@ -924,10 +1344,10 @@ func _build_title() -> void:
 	v.custom_minimum_size = Vector2(800, 340)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	_title_panel.add_child(v)
-	var t := _label("THE CURE", 64, Color("c8d8a0"))
+	var t := _head("THE CURE", 68, Color("d8cca8"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var t2 := _label("WASTE PROCESSOR", 28, Color("8a7a3a"))
+	var t2 := _head("WASTE PROCESSOR", 22, Color("8a7a5a"))
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t2)
 	var tag := _label("\"One man's garbage is another man's last hope.\"", 16, C_DIM)
@@ -944,7 +1364,7 @@ func _build_title() -> void:
 		gap2.custom_minimum_size = Vector2(0, 20)
 		v.add_child(gap2)
 	var cont := "CLICK TO CONTINUE YOUR SHIFT" if Game.state["play_time"] > 1.0 else "CLICK TO FALL"
-	var c := _label(cont, 18, Color("e8d890"))
+	var c := _head(cont, 16, Color("c9a45a"))
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(c)
 	var hint := _label("Headphones recommended.", 12, C_DIM)

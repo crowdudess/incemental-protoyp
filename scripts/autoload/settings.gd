@@ -25,7 +25,7 @@ const DEFAULTS := {
 	# controls
 	"mouse_sens": 0.0022, "invert_y": false, "head_bob": true,
 	# interface
-	"show_hud": true, "show_hints": true, "show_crosshair": true,
+	"show_hud": true, "show_hints": true, "show_crosshair": true, "film_grain": true,
 }
 ## Actions the player can rebind, in menu order, with readable names.
 const REBINDABLE := [

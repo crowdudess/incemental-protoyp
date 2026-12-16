@@ -34,6 +34,10 @@ func _ready() -> void:
 		await _plasma_shots(out)
 		get_tree().quit()
 		return
+	if args.size() > 1 and args[1] == "ui":
+		await _ui_shots(out)
+		get_tree().quit()
+		return
 	if args.size() > 1 and args[1] == "menu":
 		await _menu_shots(out)
 		get_tree().quit()
@@ -191,6 +195,37 @@ func _plasma_shots(out: String) -> void:
 	Game.state["storage"] = ["gauze", "kidney", "meds", "liver", "tubing", "heart", "syringe", "lung"]
 	await _wait(1.5)
 	await _shot(out + "/14_hide_belt.png", Vector3(1.6, 0.2, 5.6), -0.75, -0.3)
+
+## The interface: HUD with prompt, streak and toasts; the terminal; the bag; the pause menu.
+func _ui_shots(out: String) -> void:
+	Game.state["money"] = 48250.0
+	for id in ["plasmaTanks", "plasmaDrain", "plasmaCans", "streak", "streak", "grindSpeed", "grindSpeed", "gear", "gear"]:
+		Game.try_buy(id)
+	Game.state["money"] = 12840.0
+	Game.state["plasma"] = 37.5
+	Game.state["gen_fuel"] = 14.0
+	for id in ["kidney", "heart", "gauze", "gauze", "syringe", "meds", "liver"]:
+		Game.state["inventory"].append(id)
+	Game.state["storage"] = ["gauze", "gauze", "meds", "tubing", "kidney", "lung"]
+	main.grinder.add_items(["gauze", "meds", "tubing"])
+	for i in 4:
+		Game.streak_hit()
+	Game.say("Purchased: Buy Plasma Tank (Lv 1)", Color("6aff9a"))
+	Game.say("Inside: Human Heart", Color("4f8fc0"))
+	Game.say("Plasma blood runs off the cutters into the pit. Buy a Plasma Tank and the Grinder Drain Line to keep it.", Color("ff7070"))
+	await _shot(out + "/20_hud.png", Vector3(-0.8, 0.2, 5.4), 0.05, -0.55)
+	main.player.open_terminal()
+	main.ui._term_tabs.current_tab = 1
+	await _shot(out + "/21_terminal.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._close_all()
+	main.ui._open_inventory()
+	main.ui._inv_list.select(1)
+	main.ui._inv_select(1)
+	await _shot(out + "/22_inventory.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._close_all()
+	main.ui._toggle_pause()
+	await _shot(out + "/23_pause.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._toggle_pause()
 
 ## The pause menu: the Graphics and Controls tabs.
 func _menu_shots(out: String) -> void:

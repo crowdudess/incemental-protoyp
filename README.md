@@ -67,6 +67,21 @@ runtime, so the repo is pure code.
 
 All keys can be rebound in **Esc → Settings → Controls**.
 
+### Interface
+
+The interface looks like a grimy analog console: dark riveted metal plates, sepia stencil
+text and segmented gauges for your bag, the grinder hopper, storage, power, plasma, the
+generator's blood tank and the cure signal. Prompts show keys as stamped plaques, messages
+come in as typed log lines, and a streak badge pops at the top while the streak builds.
+The upgrade terminal is an amber CRT behind a metal bezel. Each upgrade is a card with a
+colour-coded state strip and a level gauge, and each tab shows how many upgrades you can
+afford. Film grain, scanlines and a vignette sit over the world, not over the readouts.
+You can turn them off under Interface.
+
+| | |
+|---|---|
+| ![HUD](docs/20_hud.png) | ![Upgrade terminal](docs/21_terminal.png) |
+
 ### Pause menu and settings
 
 Settings are saved to `user://settings.cfg`, separate from your save, so wiping a run keeps
