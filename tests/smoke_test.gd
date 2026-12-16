@@ -292,43 +292,11 @@ func run() -> void:
 			if Game.try_buy(u["id"]):
 				bought += 1
 	check(bought == UpgradeDB.total_tiers(), "bought every tier (%d / %d)" % [bought, UpgradeDB.total_tiers()])
-	check(Game.level("collectors") == 0 and not Game.try_buy("collectors"), "helpers can't be bought: they are grown")
-
-	print("== biomass vat")
+	print("== monsters")
 	var vat: BiomassVat = main.vat
-	Game.state["vat_parts"] = []
-	Game.state["vat_recipe"] = "collectors"
-	check(UpgradeDB.recipe("collectors").size() == 6, "a helper takes 6 pieces")
-	var vtop: Vector3 = vat.global_position + Vector3(0, 2.2, 0)
-	var junk_in := LooseItem.spawn(main, "kidney", vtop)
-	await secs(1.5)
-	check(vat.parts().is_empty() and is_instance_valid(junk_in) and not junk_in.has_meta("dissolving"), "the vat spits out a kidney: a collector doesn't need one")
-	if is_instance_valid(junk_in):
-		junk_in.queue_free()
-	var pieces: Array = UpgradeDB.recipe("collectors")
-	for i in pieces.size() - 1:
-		LooseItem.spawn(main, pieces[i], vtop + Vector3(randf_range(-0.2, 0.2), i * 0.35, randf_range(-0.2, 0.2)))
-	await secs(2.5)
-	check(vat.parts().size() == 5 and vat.missing() == [pieces[5]], "5 of 6 pieces in the vat, it waits for the last (%s)" % [vat.parts()])
-	check(Game.level("collectors") == 0, "nothing grows until all 6 are in")
-	var crawlers0: int = (main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager).workers["collector"].size()
-	LooseItem.spawn(main, pieces[5], vtop)
-	await secs(1.5)
-	check(vat.missing().is_empty(), "6/6: the mass starts to beat")
-	await secs(BiomassVat.GESTATION + 0.5)
-	check(Game.level("collectors") == 1 and vat.parts().is_empty(), "after a few heartbeats a flesh collector climbs out and the vat empties")
-	await frames(3)
 	var wm0 := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
-	check(wm0.workers["collector"].size() == crawlers0 + 1 and main.worker_spawn.distance_to(vat.global_position) < 2.5, "it climbs out of the vat and goes to work")
-	# switching recipe keeps what fits and floats the rest back out
-	vat.feed("eyeball")
-	vat.feed("intestine")
-	vat.interact(player)
-	check(Game.state["vat_recipe"] == "feeders" and vat.parts() == ["eyeball"], "E on the vat picks what grows next, keeping the pieces that fit (%s)" % [vat.parts()])
-	# grow everything else the quick way for the automation tests
-	for id in BiomassVat.ROLES:
-		while Game.grow(id):
-			pass
+	check(Game.level("collectors") == 12 and wm0.workers["collector"].size() == 12, "flesh collectors are bought at the terminal")
+	check(main.worker_spawn.distance_to(vat.global_position) < 2.5, "bought monsters climb out of the Biomass Vat")
 	await frames(10)
 	check(Game.stats["chambers"] == 8, "8 chambers")
 	check(Game.stats["auto_feed"], "auto feeder installed")

@@ -114,9 +114,9 @@ func _wait(t: float) -> void:
 ## The Biomass Vat and the flesh helpers it grows.
 func _helper_shots(out: String) -> void:
 	var w = main
-	for id in ["collectors", "sorters"]:
-		Game.grow(id)
-		Game.grow(id)
+	Game.state["money"] = 1e6
+	for id in ["collectors", "collectors", "sorters", "sorters"]:
+		Game.try_buy(id)
 	await _wait(0.3)
 	# freeze them in place in front of the camera for a close look
 	var wm: WorkerManager = w.get_node("Workers")
@@ -128,11 +128,9 @@ func _helper_shots(out: String) -> void:
 		all[i].rotation.y = PI * 0.85 + i * 0.4
 	all[0]._anim_work = true
 	await _shot(out + "/08_helpers.png", Vector3(2.2, 0.2, 9.6), PI * 0.93, -0.32)
-	Game.state["vat_parts"] = ["eyeball", "intestine", "piston"]
 	var vp: Vector3 = w.vat.global_position
-	for i in 3:
-		LooseItem.spawn(w, ["stomach", "piston", "wiring"][i], vp + Vector3(-1.6 + i * 0.35, 0.4, 1.4))
-	await _wait(1.5)
+	Game.try_buy("mechanics")
+	await _wait(0.4)
 	await _shot(out + "/09_vat.png", vp + Vector3(-1.8, 0.2, 2.6), -PI * 0.2, -0.22)
 	for i in 3:
 		LooseItem.spawn(w, ["servo", "piston", "wiring"][i], Vector3(-1.0 + i * 0.5, 0.5, 10.6))

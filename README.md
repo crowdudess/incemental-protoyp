@@ -99,9 +99,9 @@ them. **Reset to defaults** puts everything back.
    from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
    cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 28 upgrade lines with **489 tiers** to buy (plus 4 kinds of helper you grow in the vat) in total,
+5. **Upgrade** at the physical terminal. There are 32 upgrade lines with **514 tiers** in total in total,
    across Scavenging, Processing, Infrastructure and Automation.
-6. **Automate** with conveyors, intake chutes and helpers you grow yourself from flesh.
+6. **Automate** with conveyors, intake chutes and flesh monsters you buy.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
 
 ### Progression highlights
@@ -113,32 +113,16 @@ them. **Reset to defaults** puts everything back.
   **processing chambers** that bolt onto the machine where you can see them.
 - **Power**: chambers and machines draw kW. Generators appear in the power shed as you buy
   them. A power shortfall slows everything down.
-- **You are alone down here.** Nobody can be hired. The only help is what you grow:
-  - Every helper takes **6 pieces**: organs and rusted machine parts torn out of dead
-    hospital equipment. Drop them into the **Biomass Vat** on the platform: throw them in,
-    or stand at its edge and drop them from your bag with G. The vat shows a checklist
-    ([x] in, [ ] still needed). Anything the recipe doesn't need is spat back out.
-  - When the 6th piece goes in, the mass in the vat starts to beat. A few seconds later
-    the helper climbs out and goes to work, and the vat is empty for the next one.
-  - **E** on the vat changes what it grows. Pieces that fit the new recipe stay in; the
-    rest float back out.
-
-    | Helper | The 6 pieces |
-    | --- | --- |
-    | Collector | Eyeball, Intestine, Stomach, 2 × Gurney Hydraulic Piston, Monitor Wiring Harness |
-    | Loader | Eyeball, Lung, Liver, 2 × Gurney Hydraulic Piston, Ventilator Motor |
-    | Sorter | 2 × Eyeball, Brain, Ventilator Motor, 2 × Monitor Wiring Harness |
-    | Mechanic | Heart, Kidney, 2 × Ventilator Motor, Gurney Hydraulic Piston, Monitor Wiring Harness |
-
-  - The three machine parts are new finds in the junk (pistons and wiring are common, motors
-    uncommon). You can grind them too, but they're worth far more in the vat.
+- **You are alone down here.** There are no other people. The help you buy at the terminal
+  are monsters: each one climbs out of the **Biomass Vat** on the platform in a spray of red
+  fluid and goes straight to work.
   - Helpers are **rusted machine parts grown over with human flesh**: a stitched lump of
     meat with corroded plates bolted in, six rusted piston legs with raw flesh at the
     joints, a corroded motor on its back cabled into the meat, a rusted cage for finds, an
     eyeball in a rusted camera housing, and a hydraulic arm with hook fingers. They breathe,
     scuttle and squelch, and their eye scans the dark when they're idle.
-  - The terminal sells upgrades for them (Adrenal Grafts for speed, Wider Ribcages for
-    carrying, Hazmat Certification for the sealed layer), but never the helpers themselves.
+  - The terminal also sells upgrades for them: Adrenal Grafts (speed), Wider Ribcages
+    (carrying) and Hazmat Certification (the sealed layer).
 - **Helper jobs**:
   - **Collectors** search piles and haul finds to storage. Anything rare is set aside on the
     ground for you to inspect.
@@ -273,7 +257,7 @@ scripts/
   world/grinder_panel.gd      # live status panel / jam clearing
   world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd
   player/player.gd            # first-person controller, hands, carts, interaction, inspection
-  workers/worker.gd, worker_manager.gd   # the flesh helpers (grown in world/biomass_vat.gd)
+  workers/worker.gd, worker_manager.gd   # the flesh monsters (they climb out of world/biomass_vat.gd)
   systems/events.gd           # random event director
   ui/ui.gd                    # HUD, inventory, terminal UI, inspect, pause, title, ending
 tests/
@@ -306,10 +290,7 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
-- buying all 489 upgrade tiers (helpers can't be bought)
-- the Biomass Vat: a collector takes 6 pieces, a kidney it doesn't need is spat out,
-  nothing grows at 5/6, it beats at 6/6 and a collector climbs out, and changing the recipe
-  keeps the pieces that fit
+- buying all 514 upgrade tiers, and bought monsters coming out of the Biomass Vat
 - automation earning money
 - every random event, with mechanics recovering from them
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer

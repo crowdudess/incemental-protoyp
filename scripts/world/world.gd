@@ -103,7 +103,7 @@ func intro_landed() -> void:
 	player.shake(1.0)
 	Game.say("You survived the fall. Nobody is coming down here for you.", Color("d8c890"))
 	Game.say("Get to the platform in the middle. Hold [E] on a junk pile to dig.", Color("a09a80"))
-	Game.say("There is a vat of something red on the platform. Feed it flesh and it gives you hands.", Color("c07060"))
+	Game.say("There is a vat of something red on the platform. Whatever help you buy at the terminal crawls out of it.", Color("c07060"))
 
 func _setup_input() -> void:
 	var binds := {

@@ -523,12 +523,7 @@ func _refresh_terminal(full := false) -> void:
 		var s := Game.upgrade_state(id)
 		var l: int = s["level"]
 		r["name"].text = "%s   [Lv %d/%d]" % [u["name"], l, u["max"]]
-		if s.get("grown", false):
-			var names: Array = UpgradeDB.recipe(id).map(func(p): return Game.item_name(p))
-			r["eff"].text = "%s   -  drop these 6 into the Biomass Vat: %s" % [UpgradeDB.effect_text(id, l), ", ".join(names)]
-			r["btn"].text = "FULL" if s["maxed"] else "GROW IN VAT\n6 parts"
-			r["btn"].disabled = true
-		elif s["maxed"]:
+		if s["maxed"]:
 			r["eff"].text = "Current: %s   (MAX)" % UpgradeDB.effect_text(id, l)
 			r["btn"].text = "MAXED"
 			r["btn"].disabled = true
