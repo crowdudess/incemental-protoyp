@@ -72,8 +72,7 @@ const UPGRADES := [
 	{"id": "keycard", "cat": "infra", "name": "Deep Clearance", "base": 25000.0, "growth": 1.0, "max": 1,
 		"desc": "Permit to dig past 6 m, into the sealed biohazard layer. Higher-value waste. Something else, too."},
 	# ---------------- Automation ----------------
-	# Helpers are monsters: rusted machine parts grown over with human flesh. Buy them here;
-	# each one climbs out of the Biomass Vat on the platform (world/biomass_vat.gd).
+	# Helpers are monsters: rusted machine parts grown over with human flesh.
 	{"id": "collectors", "cat": "auto", "name": "Buy Flesh Collector", "base": 300.0, "growth": 1.7, "max": 12,
 		"desc": "A crawling heap of stitched flesh on rusted piston legs. It digs the junk and carries finds to storage."},
 	{"id": "feeders", "cat": "auto", "name": "Buy Flesh Loader", "base": 450.0, "growth": 2.2, "max": 4,

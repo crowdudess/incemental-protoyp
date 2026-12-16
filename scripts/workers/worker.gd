@@ -1,6 +1,6 @@
 class_name Worker
 extends Node3D
-## A helper you grew in the Biomass Vat out of human flesh. There are no other people down
+## A helper monster you bought: rusted machine parts and human flesh. There are no other people down
 ## here. Roles: collector, loader, sorter, mechanic. They only act while the game is
 ## running (no offline work).
 

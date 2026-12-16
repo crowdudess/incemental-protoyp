@@ -530,7 +530,7 @@ static func item_mesh(id: String) -> Node3D:
 
 # ---------------- workers ----------------
 ## Hazmat-suited humanoid. Returns pivots for procedural walk animation.
-## A helper grown in the Biomass Vat: human flesh grown around rusted machine parts. A lumpy
+## A helper monster: human flesh grown around rusted machine parts. A lumpy
 ## mass of stitched meat with corroded plates bolted into it, six rusted piston legs with raw
 ## flesh at the joints, a corroded motor on its back cabled into the meat, a rusted cage
 ## for finds, an eyeball in a rusted camera housing and a hydraulic arm with hook fingers.

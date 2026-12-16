@@ -23,7 +23,6 @@ dig 6 m below the original surface and you break into the **sealed biohazard lay
 | --- | --- |
 | ![Spawn](docs/01_spawn_grinder.png) | ![Waste falling into the shredder pit](docs/02b_shredding.png) |
 | ![Object floor](docs/03_pile.png) | ![Flesh helpers](docs/08_helpers.png) |
-| ![Biomass Vat](docs/09_vat.png) | |
 | ![Mountain of objects](docs/03f_mountain.png) | ![Grabbing a heart](docs/03g_grab.png) |
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
@@ -114,8 +113,7 @@ them. **Reset to defaults** puts everything back.
 - **Power**: chambers and machines draw kW. Generators appear in the power shed as you buy
   them. A power shortfall slows everything down.
 - **You are alone down here.** There are no other people. The help you buy at the terminal
-  are monsters: each one climbs out of the **Biomass Vat** on the platform in a spray of red
-  fluid and goes straight to work.
+  are monsters.
   - Helpers are **rusted machine parts grown over with human flesh**: a stitched lump of
     meat with corroded plates bolted in, six rusted piston legs with raw flesh at the
     joints, a corroded motor on its back cabled into the meat, a rusted cage for finds, an
@@ -257,7 +255,7 @@ scripts/
   world/grinder_panel.gd      # live status panel / jam clearing
   world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd
   player/player.gd            # first-person controller, hands, carts, interaction, inspection
-  workers/worker.gd, worker_manager.gd   # the flesh monsters (they climb out of world/biomass_vat.gd)
+  workers/worker.gd, worker_manager.gd   # the flesh monsters you buy
   systems/events.gd           # random event director
   ui/ui.gd                    # HUD, inventory, terminal UI, inspect, pause, title, ending
 tests/
@@ -290,7 +288,7 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
-- buying all 514 upgrade tiers, and bought monsters coming out of the Biomass Vat
+- buying all 514 upgrade tiers
 - automation earning money
 - every random event, with mechanics recovering from them
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer

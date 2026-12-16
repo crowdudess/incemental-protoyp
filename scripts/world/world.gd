@@ -24,8 +24,7 @@ var player: Player
 var ui: Node
 var events: EventDirector
 var obstacles: Array = []        # [[center, radius]] used for placement checks
-var worker_spawn := Vector3(5.2, 0, 15.5)   # helpers crawl out of the Biomass Vat here
-var vat: BiomassVat
+var worker_spawn := Vector3(-5, 0, 17)
 var sorting_table_pos := Vector3(9, 0, 10)
 var package_point := Vector3(3, 0, 20)
 
@@ -103,7 +102,6 @@ func intro_landed() -> void:
 	player.shake(1.0)
 	Game.say("You survived the fall. Nobody is coming down here for you.", Color("d8c890"))
 	Game.say("Get to the platform in the middle. Hold [E] on a junk pile to dig.", Color("a09a80"))
-	Game.say("There is a vat of something red on the platform. Whatever help you buy at the terminal crawls out of it.", Color("c07060"))
 
 func _setup_input() -> void:
 	var binds := {
@@ -391,11 +389,6 @@ func _build_processing_area() -> void:
 	conveyor = Conveyor.new()
 	add_child(conveyor)
 	conveyor.setup(grinder, storage, Vector3(5.6, 1.3, 4.3), Vector3(1.2, 1.6, 1.0))
-	# the only help you get down here is what you grow
-	vat = BiomassVat.new()
-	vat.position = Vector3(6.5, 0, 15.5)
-	add_child(vat)
-	add_obstacle(vat.position, 1.3)
 	generator = GeneratorShed.new()
 	generator.position = Vector3(-13, 0, -1)
 	add_child(generator)

@@ -293,10 +293,8 @@ func run() -> void:
 				bought += 1
 	check(bought == UpgradeDB.total_tiers(), "bought every tier (%d / %d)" % [bought, UpgradeDB.total_tiers()])
 	print("== monsters")
-	var vat: BiomassVat = main.vat
 	var wm0 := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
 	check(Game.level("collectors") == 12 and wm0.workers["collector"].size() == 12, "flesh collectors are bought at the terminal")
-	check(main.worker_spawn.distance_to(vat.global_position) < 2.5, "bought monsters climb out of the Biomass Vat")
 	await frames(10)
 	check(Game.stats["chambers"] == 8, "8 chambers")
 	check(Game.stats["auto_feed"], "auto feeder installed")
