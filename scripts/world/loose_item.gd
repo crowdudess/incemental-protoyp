@@ -44,16 +44,57 @@ func _physics_process(delta: float) -> void:
 		global_position.y = 2.0
 		linear_velocity = Vector3.ZERO
 
+func is_locked() -> bool:
+	return ItemDB.ITEMS[item_id].has("locked")
+
 func interact_prompt(_player) -> String:
 	var d: Dictionary = ItemDB.ITEMS[item_id]
+	if is_locked():
+		return "[Hold E] %s the [color=%s]%s[/color]  [LMB] Grab" % [d["locked"].get("verb", "Open"), ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id)]
 	if not Game.can_carry(item_id):
 		return "[LMB] Grab  [color=#c06040](bag full)[/color]  %s  %.1f kg" % [Game.item_name(item_id), d["weight"]]
 	return "[LMB] Grab  [E] Bag  [color=%s]%s[/color]  %.1f kg" % [ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), d["weight"]]
 
 func interact_hold_time(_player) -> float:
+	if is_locked():
+		return float(ItemDB.ITEMS[item_id]["locked"]["time"]) / Game.stats["search_speed"]
 	return 0.0
 
 func interact(player) -> void:
 	if _age < 0.15:
 		return
+	if is_locked():
+		crack_open()
+		return
 	player.pick_up(self)
+
+## Open a sealed medical container: its contents spill out as real items.
+func crack_open() -> Array:
+	var lk: Dictionary = ItemDB.ITEMS[item_id]["locked"]
+	var tier := int(ItemDB.ITEMS[item_id]["tier"])
+	var out: Array = []
+	for i in int(lk["rolls"]):
+		var id := ""
+		for t in 25:
+			id = Game.roll_loot(tier, Game.stats["luck"] * float(lk["luck"]), false)
+			if ItemDB.ITEMS[id].has("locked"):
+				continue
+			if id == "cure":
+				continue
+			if not lk.has("cats") or ItemDB.ITEMS[id]["cat"] in lk["cats"]:
+				break
+		if id == "cure" or ItemDB.ITEMS[id].has("locked"):
+			id = "gauze"
+		out.append(id)
+		Game.register_find(id)
+		var imp := Vector3(randf_range(-1.5, 1.5), randf_range(2.5, 4.0), randf_range(-1.5, 1.5))
+		LooseItem.spawn(get_parent(), id, global_position + Vector3(0, 0.4 + i * 0.15, 0), imp)
+		if ItemDB.rarity_index(id) >= 2:
+			Game.say("Inside: %s" % Game.item_name(id), ItemDB.rarity_color(id))
+	Game.state["cracked"] = int(Game.state.get("cracked", 0)) + 1
+	Sfx.play_at("gate", global_position, -4.0, 0.2)
+	Sfx.play_at("clank", global_position, -2.0, 0.2)
+	remove_from_group("loose_items")
+	remove_from_group("interactable")
+	queue_free()
+	return out

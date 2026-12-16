@@ -425,6 +425,47 @@ static func item_mesh(id: String) -> Node3D:
 				var a := TAU * i / 5.0
 				nod.position = Vector3(cos(a) * 0.09, randf_range(-0.03, 0.06), sin(a) * 0.09)
 				root.add_child(nod)
+		"bodybag":
+			var bag := lumpy(0.22, 0.13, id.hash(), mat(c, 0.35, 0.1), 0.25)
+			bag.scale = Vector3(1.0, 1.0, 3.2)
+			root.add_child(bag)
+			root.add_child(box(Vector3(0.015, 0.012, 1.1), mat(Color("8a8a80"), 0.3, 0.8), Vector3(0.04, 0.125, 0)))
+			root.add_child(box(Vector3(0.03, 0.02, 0.05), mat(Color("b0b0a8"), 0.3, 0.9), Vector3(0.04, 0.13, 0.5)))
+			root.add_child(box(Vector3(0.09, 0.005, 0.06), mat(Color("e0d8b8")), Vector3(-0.06, 0.13, -0.6)))
+		"sharpsbin":
+			root.add_child(cyl(0.12, 0.1, 0.3, mat(c, 0.5), Vector3(0, 0, 0), 12))
+			root.add_child(cyl(0.125, 0.125, 0.06, mat(Color("b02018"), 0.5), Vector3(0, 0.17, 0), 12))
+			root.add_child(box(Vector3(0.06, 0.02, 0.03), mat(Color("1a1a1a")), Vector3(0.05, 0.2, 0)))
+			root.add_child(box(Vector3(0.1, 0.08, 0.005), mat(Color("1a1a1a")), Vector3(0, 0.0, 0.112)))
+		"cooler":
+			var body := capsule(0.14, 0.42, mat(c, 0.55))
+			body.rotation.z = PI / 2
+			body.scale = Vector3(1.0, 1.0, 0.9)
+			root.add_child(body)
+			var lid := capsule(0.145, 0.43, mat(Color("b02020"), 0.5))
+			lid.rotation.z = PI / 2
+			lid.scale = Vector3(0.35, 1.0, 0.92)
+			lid.position.y = 0.1
+			root.add_child(lid)
+			var handle := cyl(0.015, 0.015, 0.22, mat(Color("2a2a2a")), Vector3(0, 0.2, 0))
+			handle.rotation.z = PI / 2
+			root.add_child(handle)
+			root.add_child(box(Vector3(0.14, 0.08, 0.01), mat(Color("e8c020"), 0.6), Vector3(0, -0.02, 0.13)))
+		"dewar":
+			root.add_child(cyl(0.16, 0.16, 0.42, mat(c, 0.25, 0.9), Vector3(0, 0, 0), 16))
+			root.add_child(cyl(0.09, 0.12, 0.08, mat(Color("9aa0a6"), 0.3, 0.9), Vector3(0, 0.25, 0), 14))
+			root.add_child(cyl(0.06, 0.06, 0.06, mat(Color("2a4a8a"), 0.4, 0.3), Vector3(0, 0.31, 0), 12))
+			for side in [-1.0, 1.0]:
+				root.add_child(box(Vector3(0.03, 0.14, 0.04), mat(Color("4a4a4e"), 0.3, 0.9), Vector3(side * 0.14, 0.24, 0)))
+			root.add_child(box(Vector3(0.2, 0.06, 0.005), glass(Color("a0e0ff"), 0.8, 1.2), Vector3(0, 0.05, 0.161)))
+			var frost := MeshInstance3D.new()
+			var fm := SphereMesh.new()
+			fm.radius = 0.17
+			fm.height = 0.1
+			frost.mesh = fm
+			frost.material_override = glass(Color(0.85, 0.95, 1.0), 0.35, 0.3)
+			frost.position.y = 0.22
+			root.add_child(frost)
 		"cure":
 			root.add_child(box(Vector3(0.34, 0.08, 0.12), mat(Color("7a8288"), 0.3, 0.9)))
 			root.add_child(box(Vector3(0.06, 0.085, 0.125), mat(Color("20a060"), 0.5, 0.2, Color("20a060"), 1.0), Vector3(-0.12, 0, 0)))

@@ -51,6 +51,16 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	await _shot(out + "/03g_grab.png", p.global_position, 0.6, -0.2, false)
 	p.release_held(Vector3.ZERO)
+	# sealed medical containers lying on the junk
+	var sx := -26.0
+	var sz := 34.0
+	var sy: float = w.height_at(sx, sz)
+	var kinds := ["bodybag", "sharpsbin", "organcooler", "dewar"]
+	for i in kinds.size():
+		LooseItem.spawn(w, kinds[i], Vector3(sx - 1.5 + i * 1.0, sy + 0.6, sz - 2.2))
+	for i in 60:
+		await get_tree().physics_frame
+	await _shot(out + "/03h_sealed.png", Vector3(sx, sy + 0.4, sz), 0.0, -0.45)
 	await _shot(out + "/03b_landfill.png", Vector3(-22, w.height_at(-22, 26) + 0.3, 26), -2.3, -0.02)
 	await _shot(out + "/03d_chute.png", Vector3(6, w.height_at(6, 26) + 0.3, 26), 2.71, 0.45)
 	await _shot(out + "/03e_platform.png", Vector3(30, w.height_at(30, 30) + 0.3, 30), 0.85, -0.12)

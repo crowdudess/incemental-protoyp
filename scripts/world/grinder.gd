@@ -172,6 +172,15 @@ func _build() -> void:
 	glow.position = Vector3(cx, PIT_FLOOR + 0.5, cz)
 	add_child(glow)
 	_warn_lights.append([null, glow])
+	var pit_lamp := SpotLight3D.new()
+	pit_lamp.light_color = Color("e0e8f0")
+	pit_lamp.light_energy = 3.0
+	pit_lamp.spot_range = 5.0
+	pit_lamp.spot_angle = 50.0
+	pit_lamp.position = Vector3(cx, -0.4, z1 - 0.3)
+	pit_lamp.rotation.x = -1.2
+	add_child(pit_lamp)
+	add_child(MF.box(Vector3(0.3, 0.15, 0.2), MF.mat(Color("2a2a28"), 0.5, 0.6), Vector3(cx, -0.3, z1 - 0.15)))
 	var sludge := MF.lumpy(1.6, 0.25, 9, MF.wet(Color("2a0e0a"), 0.35), 0.3)
 	sludge.position = Vector3(cx, PIT_FLOOR + 0.05, cz)
 	add_child(sludge)

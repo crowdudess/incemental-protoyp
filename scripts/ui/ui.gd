@@ -21,6 +21,7 @@ var _hold: ProgressBar
 var _feed: VBoxContainer
 var _crosshair: Control
 var _power_warn: Label
+var _depth: Label
 # panels
 var _inv_panel: PanelContainer
 var _inv_list: ItemList
@@ -127,6 +128,8 @@ func _build_hud() -> void:
 	_status = _label("", 13, C_DIM)
 	v.add_child(_status)
 	v.add_child(HSeparator.new())
+	_depth = _label("", 13, Color("c0a060"))
+	v.add_child(_depth)
 	_cure_lbl = _label("CURE SIGNAL", 13, Color("40ffb0"))
 	v.add_child(_cure_lbl)
 	_cure_bar = ProgressBar.new()
@@ -224,6 +227,19 @@ func _process(delta: float) -> void:
 			"JAMMED" if g.jammed else ("OFFLINE" if not Game.power_on else "ON"), g.queue.size(), st["input_cap"], st["chambers"],
 			Game.state["storage"].size(), st["storage_cap"], st["power_draw"], st["power_cap"],
 			"  [LOW]" if st["power_ratio"] < 1.0 else ""]
+	_depth.text = ""
+	if world and world.field and player:
+		var f: JunkField = world.field
+		var pp: Vector3 = player.global_position
+		var dc := f.col_at(pp.x, pp.z)
+		var dd := f.depth_dug(dc)
+		if dd >= 0.5 and absf(pp.y - f.surface_of(dc)) < 2.0:
+			if dd >= JunkField.DEEP_TIER:
+				_depth.text = "DEPTH %.1f m  -  SEALED LAYER" % dd
+				_depth.add_theme_color_override("font_color", Color("80ff90"))
+			else:
+				_depth.text = "DEPTH %.1f m  (sealed layer at %.0f m)" % [dd, JunkField.DEEP_TIER]
+				_depth.add_theme_color_override("font_color", Color("c0a060"))
 	_cure_bar.value = Game.cure_signal() * 100.0
 	var notes: int = Game.state["notes"].size()
 	_cure_lbl.text = "CURE SIGNAL  %d/%d notes%s" % [notes, LoreDB.NOTES.size(), "  - DIG DEEPER" if notes >= 3 and not st["restricted"] else ""]
@@ -516,8 +532,8 @@ func _refresh_records() -> void:
 	var s: Dictionary = Game.state
 	var t := int(s["play_time"])
 	var txt := "[b]OPERATION RECORDS[/b]\n"
-	txt += "Lifetime earnings: %s\nItems processed: %d\nPiles searched: %d   (deep: %d)\nEvents survived: %d\nActive time: %dh %02dm %02ds\n" % [
-		Game.money_str(s["lifetime"]), s["processed"], s["searches"], s["restricted_searches"], s["events"], t / 3600, (t / 60) % 60, t % 60]
+	txt += "Lifetime earnings: %s\nItems processed: %d\nPiles searched: %d   (deep: %d)\nContainers opened: %d\nEvents survived: %d\nActive time: %dh %02dm %02ds\n" % [
+		Game.money_str(s["lifetime"]), s["processed"], s["searches"], s["restricted_searches"], int(s.get("cracked", 0)), s["events"], t / 3600, (t / 60) % 60, t % 60]
 	var p: Dictionary = s["prestige"]
 	if int(p["runs"]) > 0:
 		txt += "Decontamination cycles: %d   Hope: %d   Cures recovered: %d\n" % [p["runs"], p["hope"], p["cures"]]
@@ -623,7 +639,7 @@ func _close_inspect() -> void:
 
 # ================= pause =================
 func _build_pause() -> void:
-	_pause_panel = _center_panel(Vector2(420, 400))
+	_pause_panel = _center_panel(Vector2(420, 460))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	_pause_panel.add_child(v)
@@ -654,6 +670,14 @@ func _build_pause() -> void:
 	sens.value = 0.0022
 	sens.value_changed.connect(func(x): player.mouse_sens = x)
 	v.add_child(sens)
+	v.add_child(_label("Junk draw distance (lower = faster)", 13, C_DIM))
+	var dist := HSlider.new()
+	dist.min_value = 35.0
+	dist.max_value = 120.0
+	dist.step = 5.0
+	dist.value = JunkField.VIS_RANGE
+	dist.value_changed.connect(func(x): if world and world.field: world.field.set_view_range(x))
+	v.add_child(dist)
 	var wipe := Button.new()
 	wipe.text = "Wipe save (hold shift + click)"
 	wipe.pressed.connect(func():

@@ -123,6 +123,18 @@ func run() -> void:
 	await get_tree().physics_frame
 	await frames(3)
 	check(player.global_position.y > field.surface_at(-30, 34) - 0.7, "buried under junk, you get lifted back on top")
+	# sealed medical containers spill their contents
+	var bag := LooseItem.spawn(main, "bodybag", Vector3(-30, field.surface_at(-30, 40) + 1.0, 40))
+	await frames(2)
+	check(bag.interact_hold_time(player) > 0.0 and bag.interact_prompt(player).contains("Unzip"), "body bags are unzipped with a hold")
+	var spilled: Array = bag.crack_open()
+	check(spilled.size() == 3 and spilled.all(func(i): return ItemDB.ITEMS[i]["cat"] == "Organs"), "body bag spills organs (%s)" % [spilled])
+	var dw := LooseItem.spawn(main, "dewar", Vector3(-28, field.surface_at(-28, 40) + 1.0, 40))
+	await frames(2)
+	var frozen: Array = dw.crack_open()
+	check(frozen.size() == 4 and not frozen.has("cure"), "cryogenic dewar yields 4 finds and never the cure")
+	field.set_view_range(50.0)
+	field.set_view_range(75.0)
 	var mound_c := field.col_at(main.CHUTE.x, main.CHUTE.z - 4.0)
 	var mound0 := field.cnt[mound_c]
 	field.pile_on(Vector3(main.CHUTE.x, 0, main.CHUTE.z - 4.0), 9.0, 6)

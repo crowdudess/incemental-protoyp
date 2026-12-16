@@ -58,7 +58,8 @@ runtime, so the repo is pure code.
 | **Q** | Suction Pack: fire items out of the tank, one after another (aim at the grinder) |
 | Tab / I | Inventory (inspect or drop items) |
 | F | Flashlight |
-| Esc | Pause menu (volume, sensitivity, save, wipe) |
+| **Hold E** on a sealed container | Open it: unzip a body bag, cut open a sharps bin, break the seal on a transplant cooler, unclamp a cryogenic dewar |
+| Esc | Pause menu (volume, sensitivity, junk draw distance, save, wipe) |
 
 ---
 
@@ -136,6 +137,17 @@ runtime, so the repo is pure code.
   motor and gearbox sit on the deck beside it, and extra chambers bolt on in a row behind.
   Railings guard the sides; the front is open, and if you fall in, the emergency stop throws
   you back out.
+- **Sealed medical containers** turn up in the junk, Lost Bitcoin-style but medical: grab and
+  carry them, or hold E to open them where they lie. Each one spills several finds of its own
+  kind.
+  - **Body bag** (unzip): organs
+  - **Sharps bin** (cut open): sharps, serums and vials
+  - **Transplant cooler** (break the seal): rare organs
+  - **Cryogenic dewar** (unclamp, deep layer only): research samples, serums and documents.
+    It never holds the cure.
+- **Depth meter**: the HUD shows how far below the original surface you are standing, and
+  warns when you reach the sealed layer. Warm work lamps hang over the highest peaks, and a
+  white work light shines down into the shredder pit.
 - **No dirt anywhere**: the floor and the mountains are drawn entirely from props. Every
   column shows its top objects plus fillers, and on slopes and in dug holes the layers
   underneath are shown too. The only thing between objects is shadow.
@@ -227,5 +239,6 @@ The smoke test drives the real game:
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer
   needs Deep Clearance
 - grabbing and throwing into the shredder, suction, falling into the pit
+- opening sealed containers (body bags spill organs, dewars never give the cure)
 - the cure odds and the ending
 - the save/load roundtrip

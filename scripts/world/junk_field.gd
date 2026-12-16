@@ -38,6 +38,8 @@ var _chunks: Array = []            # per chunk: {"mm": {kind_i: MultiMesh}, "mas
 var _mass_mat: StandardMaterial3D
 var _kind_list: Array = []
 var _dirty_chunks := {}
+var digs_since_bake := 0
+var view_range := VIS_RANGE
 
 func _ready() -> void:
 	add_to_group("junk_field")
@@ -218,7 +220,7 @@ func _build_slots() -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.material_override = JunkKit.material_for(_kind_list[ki])
-			mmi.visibility_range_end = VIS_RANGE
+			mmi.visibility_range_end = view_range
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(mmi)
 			mms[ki] = mm
@@ -276,7 +278,7 @@ func _rebuild_mass(ci: int, cj: int) -> void:
 	if mi == null:
 		mi = MeshInstance3D.new()
 		mi.material_override = _mass_mat
-		mi.visibility_range_end = VIS_RANGE + 40.0
+		mi.visibility_range_end = view_range + 40.0
 		add_child(mi)
 		ch["mass"] = mi
 	mi.mesh = mesh
@@ -320,10 +322,24 @@ func _roll(c: int, by_player: bool) -> String:
 			break
 	return id
 
+## How far away the junk floor is drawn (performance setting).
+func set_view_range(r: float) -> void:
+	view_range = r
+	for ch in _chunks:
+		if ch == null:
+			continue
+		if ch["mass"]:
+			ch["mass"].visibility_range_end = r + 40.0
+	for holder in get_children():
+		for n in holder.get_children():
+			if n is MultiMeshInstance3D:
+				n.visibility_range_end = r
+
 ## Remove the top layer of a column. Returns the old surface height.
 func _take(c: int) -> float:
 	var top := surface_of(c)
 	cnt[c] -= 1
+	digs_since_bake += 1
 	_refresh_column(c)
 	return top
 

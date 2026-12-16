@@ -39,6 +39,7 @@ var _surge := 0.0
 var rng := RandomNumberGenerator.new()
 var nav: NavigationRegion3D
 var _nav_dirty := false
+var _nav_refresh_t := 45.0
 var _nav_t := 0.0
 var _noise := FastNoiseLite.new()
 var field: JunkField
@@ -564,6 +565,36 @@ func _build_lighting() -> void:
 			if _platform_dist(p.x, p.z) < 4.0:
 				continue
 			_hanging_lamp(p, Color("b8d8b0") if rng.randf() < 0.8 else Color("e0b070"), 2.0, rng.randf() < 0.55)
+	# warm work lamps hung over the highest mountains of junk
+	var peaks: Array = []
+	for gz in range(int(CAVE_Z_MIN) + 6, int(CAVE_Z_MAX) - 4, 14):
+		for gx in range(-56, 57, 14):
+			var best := Vector3(gx, -99, gz)
+			for dz in range(0, 14, 2):
+				for dx in range(0, 14, 2):
+					var h := height_at(gx + dx, gz + dz)
+					if h > best.y:
+						best = Vector3(gx + dx, h, gz + dz)
+			if best.y > 6.0:
+				peaks.append(best)
+	peaks.sort_custom(func(a, b): return a.y > b.y)
+	for i in mini(8, peaks.size()):
+		var pk: Vector3 = peaks[i]
+		var ly := minf(CEILING - 1.5, pk.y + 5.5)
+		add_child(MF.cyl(0.02, 0.02, CEILING - ly, MF.mat(Color("3a3a36"), 0.6, 0.8), Vector3(pk.x, (CEILING + ly) / 2.0, pk.z), 4))
+		add_child(MF.cyl(0.15, 0.45, 0.35, MF.mat(Color("2a3028"), 0.6, 0.5), Vector3(pk.x, ly + 0.15, pk.z), 10))
+		var bulb := MF.sphere(0.12, MF.mat(Color("ffc880"), 0.3, 0.0, Color("ffc880"), 3.0), Vector3(pk.x, ly - 0.05, pk.z))
+		add_child(bulb)
+		var l := OmniLight3D.new()
+		l.light_color = Color("ffc880")
+		l.light_energy = 3.0
+		l.omni_range = 18.0
+		l.omni_attenuation = 1.2
+		l.position = Vector3(pk.x, ly - 0.3, pk.z)
+		l.set_meta("base", 3.0)
+		l.set_meta("bulb", bulb)
+		add_child(l)
+		_flicker_lights.append(l)
 	# floodlights restored by Industrial Lighting: big ceiling-hung spots
 	var flood_spots := [Vector3(-20, 0, 30), Vector3(20, 0, 30), Vector3(-30, 0, 5), Vector3(30, 0, 5),
 		Vector3(-25, 0, -25), Vector3(25, 0, -25), Vector3(0, 0, 45), Vector3(-45, 0, 40), Vector3(-20, 0, -40), Vector3(20, 0, -40)]
@@ -816,6 +847,13 @@ func _process(delta: float) -> void:
 	if Game.paused_world:
 		return
 	_unbury(player)
+	# the floor changes as it is dug: refresh worker paths every so often
+	_nav_refresh_t -= delta
+	if _nav_refresh_t <= 0.0:
+		_nav_refresh_t = 45.0
+		if field.digs_since_bake > 40:
+			field.digs_since_bake = 0
+			mark_nav_dirty()
 	_nav_t -= delta
 	if _nav_dirty and _nav_t <= 0.0 and _nav_ready and not nav.is_baking():
 		_nav_dirty = false
