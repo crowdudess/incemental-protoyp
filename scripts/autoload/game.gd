@@ -27,6 +27,12 @@ var power_on := true          # the power never goes out any more; kept for the 
 var value_buff := 0.0         # seconds of x2 value left (Metabolic Accelerant findings)
 var paused_world := false     # true while terminal/inspect/ending UIs are open
 var rng := RandomNumberGenerator.new()
+var streak := 0               # items shredded back to back (Streak Bonus)
+var streak_left := 0.0        # seconds until the streak breaks
+
+const CAN_CAP := 12.0         # liters in one portable plasma can
+const GEN_FUEL_CAP := 30.0    # liters the generator's blood tank holds
+const FEED_COST := 0.2        # liters of plasma the feeder belt burns per item it carries
 
 func _ready() -> void:
 	rng.randomize()
@@ -58,6 +64,10 @@ func fresh_state(prestige: Dictionary) -> Dictionary:
 		"play_time": 0.0,
 		"events": 0,
 		"intro_done": false,
+		"plasma": 10.0,       # liters of plasma blood in the tanks
+		"gen_fuel": 0.0,      # liters in the generator's blood tank
+		"plasma_total": 0.0,  # liters collected, ever
+		"cans": [],           # liters in each portable can (the cans respawn by the tanks)
 		"prestige": p,
 	}
 
@@ -65,6 +75,10 @@ func _process(delta: float) -> void:
 	if paused_world:
 		return
 	state["play_time"] += delta
+	if streak_left > 0.0:
+		streak_left -= delta
+		if streak_left <= 0.0:
+			streak = 0
 	if value_buff > 0.0:
 		value_buff = maxf(0.0, value_buff - delta)
 	_earn_timer += delta
@@ -76,6 +90,46 @@ func _process(delta: float) -> void:
 func recompute_stats() -> void:
 	stats = UpgradeDB.compute_stats(state["upgrades"], state["prestige"])
 	stats_changed.emit()
+
+# ---------------- plasma blood ----------------
+## Put plasma into the tanks; returns the liters that fit.
+func add_plasma(liters: float) -> float:
+	var room := maxf(0.0, float(stats.get("plasma_cap", 40.0)) - float(state["plasma"]))
+	var got := minf(room, maxf(0.0, liters))
+	state["plasma"] = float(state["plasma"]) + got
+	return got
+
+## Draw plasma from the tanks; returns the liters you got.
+func take_plasma(liters: float) -> float:
+	var got := minf(float(state["plasma"]), maxf(0.0, liters))
+	state["plasma"] = float(state["plasma"]) - got
+	return got
+
+## Pour plasma into the generator; returns the liters that fit.
+func fuel_generator(liters: float) -> float:
+	var got := minf(GEN_FUEL_CAP - float(state["gen_fuel"]), maxf(0.0, liters))
+	state["gen_fuel"] = float(state["gen_fuel"]) + got
+	return got
+
+## Blood Overdrive: the generators burn plasma and push the shredder harder.
+func overdrive() -> bool:
+	return float(state.get("gen_fuel", 0.0)) > 0.0
+
+func grind_speed() -> float:
+	return float(stats["grind_speed"]) * ((1.0 + float(stats["overdrive_bonus"])) if overdrive() else 1.0)
+
+## Count one shredded item toward the streak; returns the value bonus it earns (0.25 = +25%).
+func streak_hit() -> float:
+	var step := float(stats.get("streak_step", 0.0))
+	if step <= 0.0:
+		streak = 0
+		return 0.0
+	streak = streak + 1 if streak_left > 0.0 else 1
+	streak_left = float(stats["streak_window"])
+	return streak_bonus()
+
+func streak_bonus() -> float:
+	return minf(float(stats.get("streak_cap", 0.0)), maxi(0, streak - 1) * float(stats.get("streak_step", 0.0)))
 
 func level(id: String) -> int:
 	return int(state["upgrades"].get(id, 0))
@@ -162,7 +216,7 @@ func item_desc(id: String) -> String:
 
 ## Items the grinder/storage accept. Untested serums and anything glowing stay in your bag.
 func grindable(id: String) -> bool:
-	if id == "cure":
+	if id == "cure" or ItemDB.is_tool_item(id):
 		return false
 	var d: Dictionary = ItemDB.ITEMS[id]
 	if d.get("serum", false) and not is_known(id):
@@ -305,6 +359,8 @@ func load_game() -> void:
 	# drop unknown item ids from older saves
 	fresh["inventory"] = fresh["inventory"].filter(func(i): return ItemDB.ITEMS.has(i))
 	fresh["storage"] = fresh["storage"].filter(func(i): return ItemDB.ITEMS.has(i))
+	fresh["plasma"] = float(fresh["plasma"])
+	fresh["gen_fuel"] = float(fresh["gen_fuel"])
 	state = fresh
 
 func _notification(what: int) -> void:

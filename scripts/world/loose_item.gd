@@ -83,12 +83,47 @@ func _weight_tag() -> String:
 		return "[color=#c0a060]%.1f kg - heavy[/color]" % w
 	return "%.1f kg" % w
 
+# ---------------- portable plasma can ----------------
+func is_can() -> bool:
+	return item_id == "plasmacan"
+
+func can_liters() -> float:
+	var i := int(get_meta("can_index", -1))
+	var cans: Array = Game.state["cans"]
+	return float(cans[i]) if i >= 0 and i < cans.size() else float(get_meta("liters", 0.0))
+
+func set_can_liters(l: float) -> void:
+	l = clampf(l, 0.0, Game.CAN_CAP)
+	var i := int(get_meta("can_index", -1))
+	var cans: Array = Game.state["cans"]
+	if i >= 0 and i < cans.size():
+		cans[i] = l
+	else:
+		set_meta("liters", l)
+	refresh_can()
+
+## The red strip behind the can's glass shows how full it is.
+func refresh_can() -> void:
+	if not is_can():
+		return
+	var lvl := find_child("Level", true, false) as Node3D
+	if lvl:
+		var f := clampf(can_liters() / Game.CAN_CAP, 0.0, 1.0)
+		lvl.visible = f > 0.01
+		lvl.scale.y = maxf(0.02, f)
+		lvl.position.y = 0.05 + 0.32 * f / 2.0
+
+func can_tag() -> String:
+	return "[color=#ff6060]%.1f / %d L plasma[/color]" % [can_liters(), int(Game.CAN_CAP)]
+
 func is_locked() -> bool:
 	return ItemDB.ITEMS[item_id].has("locked")
 
 func interact_prompt(_player) -> String:
 	var d: Dictionary = ItemDB.ITEMS[item_id]
 	var grab := "[LMB] Drag" if too_heavy() else "[LMB] Grab"
+	if is_can():
+		return "[LMB/E] Carry  %s  %s" % [Game.item_name(item_id), can_tag()]
 	if is_locked():
 		return "[Hold E] %s the [color=%s]%s[/color]  %s  %s" % [d["locked"].get("verb", "Open"), ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), grab, _weight_tag()]
 	if not Game.can_carry(item_id):
@@ -105,6 +140,9 @@ func interact(player) -> void:
 		return
 	if is_locked():
 		crack_open()
+		return
+	if is_can():
+		player.grab(self)  # cans go in your hands, never in the bag
 		return
 	player.pick_up(self)
 

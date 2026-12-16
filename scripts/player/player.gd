@@ -357,7 +357,11 @@ func _handle_grab() -> void:
 	if h:
 		var heavy := h.too_heavy()
 		var tag := h._weight_tag()
-		if heavy:
+		if h.is_can():
+			_handle_can(h)
+			if _grab_used:
+				return
+		elif heavy:
 			ui.set_prompt("Dragging  [LMB/RMB] Let go   [color=%s]%s[/color]  %s" % [ItemDB.rarity_color(h.item_id).to_html(false), Game.item_name(h.item_id), tag])
 		else:
 			ui.set_prompt("[Hold LMB] Throw harder  [E] Bag it  [RMB] Drop   [color=%s]%s[/color]  %s" % [ItemDB.rarity_color(h.item_id).to_html(false), Game.item_name(h.item_id), tag])
@@ -377,7 +381,7 @@ func _handle_grab() -> void:
 		elif Input.is_action_just_pressed("suck"):
 			release_held(Vector3.ZERO)
 			_grab_used = true
-		elif Input.is_action_just_pressed("interact"):
+		elif Input.is_action_just_pressed("interact") and not h.is_can():
 			var li := h
 			release_held(Vector3.ZERO)
 			pick_up(li)
@@ -387,6 +391,17 @@ func _handle_grab() -> void:
 	if Input.is_action_just_pressed("grab") and _target is LooseItem:
 		grab(_target)
 		_grab_used = true
+
+## Carrying a plasma can: E fills it at the tanks or pours it into the generator.
+func _handle_can(h: LooseItem) -> void:
+	var t: Node = _target if _target != null and is_instance_valid(_target) and _target.has_method("can_use") else null
+	var what: String = t.can_prompt(self, h) if t else "look at the plasma tanks to fill it, or the generator to pour it"
+	ui.set_prompt("%s  %s   [Hold LMB] Throw  [RMB] Drop\n%s" % [Game.item_name(h.item_id), h.can_tag(), what])
+	if Input.is_action_just_pressed("interact") and not _charging:
+		_grab_used = true
+		if t:
+			t.can_use(self, h)
+		_block = 0.1
 
 ## 0.35 for a tap, up to 1.0 after holding the button for 0.8 s.
 func throw_charge() -> float:
@@ -517,7 +532,7 @@ func _suction(delta: float) -> void:
 	var nozzle := camera.global_position - camera.global_transform.basis.z * 0.6 + Vector3(0, -0.3, 0)
 	var fwd := -camera.global_transform.basis.z
 	for li in get_tree().get_nodes_in_group("loose_items"):
-		if not is_instance_valid(li) or li.has_meta("held"):
+		if not is_instance_valid(li) or li.has_meta("held") or li.is_can():
 			continue
 		var to: Vector3 = li.global_position - nozzle
 		var d := to.length()

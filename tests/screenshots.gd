@@ -30,6 +30,10 @@ func _ready() -> void:
 		await _pit_shots(out)
 		get_tree().quit()
 		return
+	if args.size() > 1 and args[1] == "plasma":
+		await _plasma_shots(out)
+		get_tree().quit()
+		return
 	if args.size() > 1 and args[1] == "menu":
 		await _menu_shots(out)
 		get_tree().quit()
@@ -148,6 +152,38 @@ func _pit_shots(out: String) -> void:
 	await _shot(out + "/02b_falling.png", Vector3.ZERO, 0.0, 0.0, false)
 	await _wait(1.2)
 	await _shot(out + "/02c_shredding.png", Vector3.ZERO, 0.0, 0.0, false)
+
+## Plasma blood: tanks, hoses, a can in your hands, the generator on overdrive, saws, the hide belt.
+func _plasma_shots(out: String) -> void:
+	Game.state["money"] = 1e9
+	for id in ["plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaCans", "plasmaCans", "autoFeed", "plasmaTubing", "extraBlades", "extraBlades", "extraBlades", "extraBlades", "streak"]:
+		Game.try_buy(id)
+	Game.state["plasma"] = 150.0
+	Game.state["gen_fuel"] = 22.0
+	await _wait(2.5)
+	await _shot(out + "/10_plasma_tanks.png", Vector3(8.0, 0.2, 2.0), -1.0, -0.12)
+	var p: Player = main.player
+	var can: LooseItem = main.plasma_tanks.cans()[0]
+	can.set_can_liters(7.0)
+	p.global_position = Vector3(11.0, 0.2, -1.6)
+	p.rotation.y = -PI / 2 + 0.25
+	p._pitch = -0.1
+	p.head.rotation.x = -0.1
+	await _wait(0.2)
+	p.grab(can)
+	await _wait(1.0)
+	await _shot(out + "/11_plasma_can.png", Vector3.ZERO, 0.0, 0.0, false)
+	p.release_held(Vector3.ZERO)
+	await _shot(out + "/12_generator_overdrive.png", Vector3(-6.5, 0.2, 4.5), 0.74, -0.14)
+	for li in main.get_tree().get_nodes_in_group("loose_items"):
+		if li.global_position.distance_to(main.grinder.global_position) < 3.5:
+			li.queue_free()
+	main.grinder.add_items(["heart", "liver", "bloodbag"])
+	await _wait(0.3)
+	await _shot(out + "/13_extra_blades.png", Vector3(0.0, 0.2, 2.9), 0.0, -1.2)
+	Game.state["storage"] = ["gauze", "kidney", "meds", "liver", "tubing", "heart", "syringe", "lung"]
+	await _wait(1.5)
+	await _shot(out + "/14_hide_belt.png", Vector3(1.6, 0.2, 5.6), -0.75, -0.3)
 
 ## The pause menu: the Graphics and Controls tabs.
 func _menu_shots(out: String) -> void:

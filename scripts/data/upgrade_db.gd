@@ -46,15 +46,29 @@ const UPGRADES := [
 		"desc": "+10% material value. Every 10th level doubles all output."},
 	{"id": "hopper", "cat": "proc", "name": "Hopper Extension", "base": 40.0, "growth": 1.3, "max": 30,
 		"desc": "+3 grinder input capacity."},
+	{"id": "extraBlades", "cat": "proc", "name": "Extra Cutter Blades", "base": 250.0, "growth": 1.55, "max": 8,
+		"desc": "Weld more hooked blade discs onto the shafts. You can see them. +10% grinder speed and +4% value per level."},
+	{"id": "streak", "cat": "proc", "name": "Streak Bonus", "base": 400.0, "growth": 1.45, "max": 10,
+		"desc": "Keep the cutters fed. Every item shredded soon after the last one adds to a streak, and the streak makes each item worth more."},
+	{"id": "plasmaExtract", "cat": "proc", "name": "Plasma Extraction", "base": 300.0, "growth": 1.4, "max": 15,
+		"desc": "Fit drain valves under the cutters. +15% plasma blood squeezed out of every item."},
 	{"id": "chambers", "cat": "proc", "name": "Processing Chambers", "base": 600.0, "growth": 3.2, "max": 7,
 		"desc": "Bolt another grinding chamber onto the machine. Items process in parallel."},
 	{"id": "autoFeed", "cat": "proc", "name": "Automatic Feeder", "base": 1500.0, "growth": 1.0, "max": 1,
-		"desc": "A conveyor belt that feeds the grinder from the storage bin."},
+		"desc": "A belt of stitched hide on rusted rollers that feeds the shredder from the storage bin. It runs on plasma blood from the tanks."},
 	{"id": "conveyor", "cat": "proc", "name": "Conveyor Speed", "base": 400.0, "growth": 1.3, "max": 20,
 		"desc": "+15% conveyor belt speed.", "req": {"autoFeed": 1}},
 	{"id": "sorting", "cat": "proc", "name": "Automatic Sorting", "base": 2500.0, "growth": 1.42, "max": 20,
 		"desc": "An optical sorter on the belt. +6% value per level.", "req": {"autoFeed": 1}},
 	# ---------------- Infrastructure ----------------
+	{"id": "plasmaTanks", "cat": "infra", "name": "Plasma Tank", "base": 500.0, "growth": 2.0, "max": 5,
+		"desc": "Bolt another rusted tank onto the plasma line. +60 L of plasma blood storage."},
+	{"id": "plasmaTubing", "cat": "infra", "name": "Plasma Tubing", "base": 1200.0, "growth": 1.7, "max": 5,
+		"desc": "Run a ribbed flesh hose from the tanks to the generator, so plasma pumps into it on its own. More levels pump faster."},
+	{"id": "plasmaCans", "cat": "infra", "name": "Portable Plasma Can", "base": 150.0, "growth": 2.2, "max": 4,
+		"desc": "Another rusted can to carry plasma by hand. Fill it at the tanks and pour it into the generator. Each holds 12 L."},
+	{"id": "bloodBurner", "cat": "infra", "name": "Blood Burner", "base": 800.0, "growth": 1.5, "max": 10,
+		"desc": "Rebore the generators to burn plasma hotter. Blood Overdrive gives +10% more grinder speed per level and burns 4% less plasma."},
 	{"id": "generators", "cat": "infra", "name": "Generators", "base": 350.0, "growth": 2.1, "max": 8,
 		"desc": "+10 kW each. Chambers and machines draw power; a shortfall slows everything."},
 	{"id": "powerEff", "cat": "infra", "name": "Power Efficiency", "base": 500.0, "growth": 1.45, "max": 15,
@@ -105,6 +119,17 @@ static func blade_mult(l: int) -> float:
 static func _pct(v: float) -> String:
 	return "%d%%" % roundi(v * 100.0)
 
+## Liters a second the Plasma Tubing pumps from the tanks into the generator.
+static func tubing_flow(l: int) -> float:
+	return 0.0 if l <= 0 else 0.3 + l * 0.3
+
+## Streak Bonus: value added per item in the streak, and the most it can add.
+static func streak_step(l: int) -> float:
+	return 0.0 if l <= 0 else 0.02 + l * 0.01
+
+static func streak_cap(l: int) -> float:
+	return 0.0 if l <= 0 else 0.3 + l * 0.15
+
 ## Heaviest thing you can lift (and throw) by hand, in kg.
 static func lift_max(l: int) -> float:
 	return 12.0 + l * 4.0
@@ -125,6 +150,13 @@ static func effect_text(id: String, l: int) -> String:
 		"blades": return "x%.2f value" % blade_mult(l)
 		"hopper": return "%d item capacity" % (12 + l * 3)
 		"chambers": return "%d chamber(s)" % (1 + l)
+		"extraBlades": return "+%s speed, +%s value" % [_pct(l * 0.10), _pct(l * 0.04)]
+		"streak": return ("+%s per item in a streak, up to +%s" % [_pct(streak_step(l)), _pct(streak_cap(l))]) if l > 0 else "no streak bonus"
+		"plasmaExtract": return "+%s plasma per item" % _pct(l * 0.15)
+		"plasmaTanks": return "%d tank(s), %d L" % [1 + l, int(40 + l * 60)]
+		"plasmaTubing": return ("pumps %.1f L/s to the generator" % tubing_flow(l)) if l > 0 else "no tubing: carry plasma by hand"
+		"plasmaCans": return "%d can(s)" % (1 + l)
+		"bloodBurner": return "overdrive +%s grinder speed" % _pct(0.4 + l * 0.1)
 		"autoFeed": return "Installed" if l > 0 else "None"
 		"conveyor": return "+%s belt speed" % _pct(l * 0.15)
 		"sorting": return "+%s value" % _pct(l * 0.06)
@@ -164,8 +196,8 @@ static func compute_stats(levels: Dictionary, prestige: Dictionary) -> Dictionar
 		"suck_max": 3.0 + L.call("magnet") * 1.5,
 		"move_speed": (1.0 + L.call("boots") * 0.05) * (0.9 if gear >= 3 else 1.0),
 		"regen": 1.0 + L.call("regen") * 0.2,
-		"grind_speed": (1.0 + L.call("grindSpeed") * 0.12 + L.call("machinery") * 0.05) * ratio,
-		"value_mult": blade_mult(L.call("blades")) * (1.0 + L.call("sorting") * 0.06)
+		"grind_speed": (1.0 + L.call("grindSpeed") * 0.12 + L.call("machinery") * 0.05) * (1.0 + L.call("extraBlades") * 0.10) * ratio,
+		"value_mult": blade_mult(L.call("blades")) * (1.0 + L.call("sorting") * 0.06) * (1.0 + L.call("extraBlades") * 0.04)
 			* (1.0 + hope * 0.10) * pow(2.0, cures),
 		"input_cap": 12 + L.call("hopper") * 3,
 		"chambers": 1 + L.call("chambers"),
@@ -183,4 +215,15 @@ static func compute_stats(levels: Dictionary, prestige: Dictionary) -> Dictionar
 		"worker_carry": 8.0 + L.call("workerCarry") * 2.0,
 		"intake_rate": L.call("intake") * 0.25,
 		"hazmat": L.call("hazmat") > 0,
+		"extra_blades": L.call("extraBlades"),
+		"streak_step": streak_step(L.call("streak")),
+		"streak_cap": streak_cap(L.call("streak")),
+		"streak_window": 2.5 + L.call("streak") * 0.15,
+		"plasma_mult": 1.0 + L.call("plasmaExtract") * 0.15,
+		"plasma_cap": 40.0 + L.call("plasmaTanks") * 60.0,
+		"plasma_tanks": 1 + L.call("plasmaTanks"),
+		"overdrive_bonus": 0.4 + L.call("bloodBurner") * 0.1,
+		"tubing_flow": tubing_flow(L.call("plasmaTubing")),
+		"plasma_cans": 1 + L.call("plasmaCans"),
+		"fuel_burn": 0.25 * (1.0 - L.call("bloodBurner") * 0.04),
 	}

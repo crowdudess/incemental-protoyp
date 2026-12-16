@@ -284,6 +284,59 @@ static func wet(c: Color, rough := 0.18) -> StandardMaterial3D:
 	m.rim_tint = 0.6
 	return m
 
+# ---------------- plasma blood ----------------
+## Glowing plasma blood: one shared material, so pulsing it pulses every tube.
+static func plasma_mat() -> StandardMaterial3D:
+	if _mats.has("plasma"):
+		return _mats["plasma"]
+	var m := mat(Color("5a0408"), 0.15, 0.0, Color("c0101a"), 0.4)
+	m.clearcoat_enabled = true
+	m.clearcoat = 1.0
+	_mats["plasma"] = m
+	return m
+
+## Ribbed flesh hose: translucent meat stretched over a rusted coil, with rust clamps.
+static func flesh_hose_mat() -> StandardMaterial3D:
+	if _mats.has("hose"):
+		return _mats["hose"]
+	var m := wet(Color("8a3a34"), 0.45).duplicate()
+	m.clearcoat = 0.4
+	m.rim = 0.1
+	m.albedo_color = Color.WHITE
+	m.albedo_texture = noise_tex("hose", 13, 0.12, [Color("2a0e0c"), Color("5a2a24"), Color("3a1612"), Color("1e0a08")], 64, 3)
+	m.uv1_scale = Vector3(1, 8, 1)
+	m.emission_enabled = true
+	m.emission = Color("a01810")
+	m.emission_energy_multiplier = 0.0
+	_mats["hose"] = m
+	return m
+
+## A tube through the given world points (y-up cylinders between them),
+## with flesh joints and rusted clamps. Add the result to a node at the origin.
+static func tube(points: Array, r := 0.07, m: Material = null) -> Node3D:
+	var root := Node3D.new()
+	var hose: Material = m if m != null else flesh_hose_mat()
+	for i in points.size() - 1:
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var d := b - a
+		var len := d.length()
+		if len < 0.01:
+			continue
+		var y := d / len
+		var ref := Vector3.UP if absf(y.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+		var x := ref.cross(y).normalized()
+		var z := x.cross(y)
+		var seg := Node3D.new()
+		seg.transform = Transform3D(Basis(x, y, z), (a + b) / 2.0)
+		var c := cyl(r, r, len, hose, Vector3.ZERO, 10)
+		seg.add_child(c)
+		for k in int(len / 1.3):
+			seg.add_child(cyl(r * 1.35, r * 1.35, 0.07, rust(), Vector3(0, -len / 2.0 + 0.65 + k * 1.3, 0), 8))
+		root.add_child(seg)
+		root.add_child(sphere(r * 1.3, wet(Color("7a2a26"), 0.2), b, 8))
+	return root
+
 # ---------------- items ----------------
 static func item_mesh(id: String) -> Node3D:
 	var d: Dictionary = ItemDB.ITEMS[id]
@@ -499,6 +552,28 @@ static func item_mesh(id: String) -> Node3D:
 			frost.material_override = glass(Color(0.85, 0.95, 1.0), 0.35, 0.3)
 			frost.position.y = 0.22
 			root.add_child(frost)
+		"plasmacan":
+			# rusted jerrycan with a flesh bladder stitched in behind a glass slot
+			var shell := mat(c, 0.75, 0.45)
+			root.add_child(box(Vector3(0.34, 0.42, 0.16), shell, Vector3(0, 0.21, 0)))
+			root.add_child(box(Vector3(0.36, 0.04, 0.17), rust(), Vector3(0, 0.12, 0)))
+			root.add_child(box(Vector3(0.36, 0.04, 0.17), rust(), Vector3(0, 0.32, 0)))
+			for x in [-0.1, 0.1]:
+				root.add_child(box(Vector3(0.03, 0.1, 0.04), rust(), Vector3(x, 0.47, 0)))
+			root.add_child(box(Vector3(0.24, 0.03, 0.05), rust(), Vector3(0, 0.52, 0)))
+			var spout := cyl(0.025, 0.035, 0.12, mat(Color("3a3a36"), 0.5, 0.7), Vector3(0.13, 0.47, 0))
+			spout.rotation.z = -0.5
+			root.add_child(spout)
+			root.add_child(box(Vector3(0.07, 0.34, 0.012), glass(Color("302020"), 0.35), Vector3(-0.1, 0.21, 0.082)))
+			var lvl := box(Vector3(0.06, 0.32, 0.01), plasma_mat(), Vector3(-0.1, 0.05, 0.08), false)
+			lvl.name = "Level"
+			root.add_child(lvl)
+			var flesh := lumpy(0.08, 0.07, 77, wet(Color("8a3a30"), 0.2), 0.45)
+			flesh.position = Vector3(0.08, 0.2, 0.08)
+			flesh.scale = Vector3(1, 1.4, 0.5)
+			root.add_child(flesh)
+			for i in 4:
+				root.add_child(box(Vector3(0.05, 0.008, 0.01), mat(Color("1a1210"), 0.9), Vector3(0.08, 0.12 + i * 0.05, 0.12)))
 		"cure":
 			root.add_child(box(Vector3(0.34, 0.08, 0.12), mat(Color("7a8288"), 0.3, 0.9)))
 			root.add_child(box(Vector3(0.06, 0.085, 0.125), mat(Color("20a060"), 0.5, 0.2, Color("20a060"), 1.0), Vector3(-0.12, 0, 0)))

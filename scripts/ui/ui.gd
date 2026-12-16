@@ -230,10 +230,14 @@ func _process(delta: float) -> void:
 	_weight_bar.value = w
 	if world and world.grinder:
 		var g: Grinder = world.grinder
-		_status.text = "GRINDER %s  hopper %d/%d  ch %d\nSTORAGE %d/%d   POWER %.0f/%.0f kW%s" % [
-			"JAMMED" if g.jammed else ("OFFLINE" if not Game.power_on else "ON"), g.queue.size(), st["input_cap"], st["chambers"],
+		_status.text = "GRINDER %s  hopper %d/%d  ch %d  x%.2f speed\nSTORAGE %d/%d   POWER %.0f/%.0f kW%s\nPLASMA %.1f/%d L   GENERATOR %.1f/%d L%s" % [
+			"OVERDRIVE" if Game.overdrive() else "ON", g.queue.size(), st["input_cap"], st["chambers"], Game.grind_speed(),
 			Game.state["storage"].size(), st["storage_cap"], st["power_draw"], st["power_cap"],
-			"  [LOW]" if st["power_ratio"] < 1.0 else ""]
+			"  [LOW]" if st["power_ratio"] < 1.0 else "",
+			float(Game.state["plasma"]), int(st["plasma_cap"]), float(Game.state["gen_fuel"]), int(Game.GEN_FUEL_CAP),
+			"  BLOOD OVERDRIVE" if Game.overdrive() else ""]
+		if Game.streak >= 2 and Game.streak_bonus() > 0.0:
+			_status.text += "\nSTREAK x%d  +%d%% value" % [Game.streak, int(round(Game.streak_bonus() * 100.0))]
 	_depth.text = ""
 	if world and world.field and player:
 		var f: JunkField = world.field
@@ -257,6 +261,8 @@ func _process(delta: float) -> void:
 		warn = "POWER OUTAGE"
 	elif world and world.grinder.jammed:
 		warn = "GRINDER JAMMED"
+	elif world and world.conveyor and world.conveyor.dry and Game.stats["auto_feed"] and not Game.state["storage"].is_empty():
+		warn = "FEEDER DRY - NO PLASMA IN THE TANKS"
 	if Game.loot_boost > 1.0:
 		warn = "DISCOVERY SURGE" if warn == "" else warn
 	if Game.value_buff > 0.0 and warn == "":
@@ -551,10 +557,12 @@ func _refresh_records() -> void:
 	var p: Dictionary = s["prestige"]
 	if int(p["runs"]) > 0:
 		txt += "Decontamination cycles: %d   Hope: %d   Cures recovered: %d\n" % [p["runs"], p["hope"], p["cures"]]
-	txt += "\n[b]DISCOVERY LOG[/b]  (%d / %d catalogued)\n" % [s["found"].size(), ItemDB.ITEMS.size()]
+	txt += "\n[b]DISCOVERY LOG[/b]  (%d / %d catalogued)\n" % [s["found"].size(), ItemDB.ITEMS.size() - 1]
 	for rar in ItemDB.RARITY_ORDER:
 		for id in ItemDB.ITEMS:
 			var d: Dictionary = ItemDB.ITEMS[id]
+			if d.get("tool", false):
+				continue
 			if d["rarity"] != rar:
 				continue
 			if s["found"].has(id):

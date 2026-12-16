@@ -128,10 +128,26 @@ const ITEMS := {
 		"desc": "Teal, with a Halvorsen batch stamp."},
 	"serum_glow": {"name": "HB-9 Degraded Batch", "unknown": "Glowing Syringe", "cat": "Serum", "rarity": "epic", "weight": 0.25, "value": 150.0, "tier": 1, "shape": "cure", "color": Color("40ffb0"), "chance": 0.9, "serum": true, "always_unknown": true,
 		"desc": "A glass syringe in a steel cradle with a green seal. The serum glows. Could this be it?"},
+	# ---- tools (never found in the junk, never ground) ----
+	"plasmacan": {"name": "Portable Plasma Can", "cat": "Tool", "tool": true, "rarity": "common", "weight": 4.0, "value": 0.0, "tier": 0, "shape": "plasmacan", "color": Color("6a2a1e"), "chance": 0.0,
+		"desc": "A rusted jerrycan with a fleshy bladder stitched inside. Fill it at the plasma tanks and pour it into the generator."},
 	# ---- the objective ----
 	"cure": {"name": "THE CURE", "unknown": "Glowing Syringe", "cat": "Serum", "serum": true, "always_unknown": true, "rarity": "mythic", "weight": 0.25, "value": 0.0, "tier": 1, "shape": "cure", "color": Color("40ffb0"), "chance": 0.0,
 		"desc": "A glass syringe in a steel cradle with a green seal. The serum glows. Could this be it?", "unique": true},
 }
+
+## Plasma blood (liters) the grinder squeezes out of an item. Anything not listed gives none.
+const PLASMA := {
+	"bloodbag": 3.0, "mutheart": 4.0, "heart": 1.5, "liver": 1.2, "lung": 0.8, "brain": 0.6,
+	"intestine": 0.6, "stomach": 0.5, "kidney": 0.5, "tumor": 0.4, "eyeball": 0.05,
+	"biosample": 0.8, "specimen": 0.6, "bodybag": 8.0, "organcooler": 2.0, "sealedvial": 0.1,
+}
+
+static func plasma(id: String) -> float:
+	return float(PLASMA.get(id, 0.0))
+
+static func is_tool_item(id: String) -> bool:
+	return ITEMS.has(id) and ITEMS[id].get("tool", false)
 
 static func get_item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})

@@ -30,7 +30,9 @@ func _ready() -> void:
 	add_to_group("grinder")
 	_build()
 	Game.stats_changed.connect(_refresh_chambers)
+	Game.stats_changed.connect(_refresh_blades)
 	_refresh_chambers()
+	_refresh_blades()
 	_build_mouth()
 
 # ---- the mouth: physical items thrown / fired into the intake get ground up ----
@@ -177,6 +179,7 @@ func _build() -> void:
 			add_child(MF.box(Vector3(0.22, 0.4, 0.4), MF.green_metal(), Vector3(sx, SHAFT_Y, shaft_z[i])))
 		add_child(sh)
 		_rollers.append(sh)
+	_throat_x = throat.x
 	# a hot, sick glow from the cutting chamber below
 	var glow := OmniLight3D.new()
 	glow.light_color = Color("ff5a20")
@@ -387,6 +390,38 @@ func _refresh_chambers() -> void:
 		c.scale = Vector3(1, 0.01, 1)
 		create_tween().tween_property(c, "scale", Vector3.ONE, 1.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
+# ---- Extra Cutter Blades: big serrated saws welded between the discs, one per level ----
+var _throat_x := 1.5
+var _extra_blades: Array = []
+
+func _refresh_blades() -> void:
+	var want := int(Game.stats.get("extra_blades", 0))
+	while _extra_blades.size() < want and not _rollers.is_empty():
+		var j := _extra_blades.size()
+		var sh: Node3D = _rollers[j % _rollers.size()]
+		var slot := j / _rollers.size()
+		var dx := -_throat_x + 0.4 + slot * 0.795 + (0.265 if (j % 2) == 1 else 0.0)
+		dx = clampf(dx, -_throat_x + 0.2, _throat_x - 0.2)
+		var saw := Node3D.new()
+		saw.position.x = dx
+		var plate := MF.cyl(0.5, 0.5, 0.035, MF.mat(Color("8a5a3a"), 0.4, 0.8), Vector3.ZERO, 16)
+		plate.rotation.z = PI / 2
+		saw.add_child(plate)
+		var gore := MF.wet(Color("5a0c0a"), 0.25)
+		var edge := MF.mat(Color("b0aca0"), 0.25, 0.95)
+		for t in 14:
+			var piv := Node3D.new()
+			piv.rotation.x = TAU * t / 14.0
+			var tooth := MF.box(Vector3(0.04, 0.14, 0.11), gore if t % 4 == 0 else edge, Vector3(0, 0.55, 0.03))
+			tooth.rotation.x = 0.6
+			piv.add_child(tooth)
+			saw.add_child(piv)
+		sh.add_child(saw)
+		_extra_blades.append(saw)
+		if j > 0 or is_inside_tree():
+			saw.scale = Vector3.ONE * 0.05
+			create_tween().tween_property(saw, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK)
+
 func running() -> bool:
 	return Game.power_on and not jammed
 
@@ -430,11 +465,14 @@ func _process(delta: float) -> void:
 			var node: Node3D = _hopper_nodes.pop_front() if not _hopper_nodes.is_empty() else null
 			var w := float(ItemDB.ITEMS[id]["weight"])
 			# big heavy things take longer to chew through
-			var dur := (0.9 + pow(w, 0.75) * 0.35) / maxf(0.05, Game.stats["grind_speed"])
+			var dur := (0.9 + pow(w, 0.75) * 0.35) / maxf(0.05, Game.grind_speed())
 			slots.append({"id": id, "t": 0.0, "dur": dur, "node": node})
 			if node and dur > 0.3:
 				var tw := create_tween()
 				tw.tween_property(node, "position", Vector3(randf_range(-1.0, 1.0), SHAFT_Y + 0.35, PIT.position.y + PIT.size.y / 2.0 + randf_range(-0.3, 0.3)), 0.25)
+	# Blood Overdrive burns the generator's plasma only while the cutters are chewing
+	if on and not slots.is_empty() and Game.overdrive():
+		Game.state["gen_fuel"] = maxf(0.0, float(Game.state["gen_fuel"]) - float(Game.stats["fuel_burn"]) * delta)
 	# advance slots
 	var done: Array = []
 	for s in slots:
@@ -457,7 +495,7 @@ func _process(delta: float) -> void:
 		_finish(s)
 	# visuals
 	var load := float(slots.size()) / maxf(1.0, chambers)
-	var spin = (6.0 + load * 6.0) * Game.stats["grind_speed"] if on else 0.0
+	var spin = (6.0 + load * 6.0) * Game.grind_speed() if on else 0.0
 	for i in _rollers.size():
 		_rollers[i].rotation.x += delta * spin * (1.0 if i == 0 else -1.0)
 	_sparks.emitting = on and not slots.is_empty()
@@ -481,7 +519,7 @@ func _process(delta: float) -> void:
 	_pit_check()
 	_hum.volume_db = lerpf(_hum.volume_db, -4.0 if on else -60.0, delta * 2.0)
 	_load_snd.volume_db = lerpf(_load_snd.volume_db, (-14.0 + load * 10.0) if on and not slots.is_empty() else -60.0, delta * 6.0)
-	_hum.pitch_scale = 0.9 + 0.15 * load + 0.1 * minf(2.0, Game.stats["grind_speed"] - 1.0) * 0.5
+	_hum.pitch_scale = 0.9 + 0.15 * load + 0.1 * minf(2.0, Game.grind_speed() - 1.0) * 0.5
 
 func _finish(s: Dictionary) -> void:
 	var id: String = s["id"]
@@ -489,16 +527,34 @@ func _finish(s: Dictionary) -> void:
 	if node and is_instance_valid(node):
 		_burst(node.global_position, _bits_color(id), 18, 0.8)
 		node.queue_free()
-	var value := Game.item_value(id)
+	var bonus := Game.streak_hit()
+	var value := Game.item_value(id) * (1.0 + bonus)
 	Game.add_money(value)
 	Game.state["processed"] += 1
 	processed.emit(id, value)
-	_popup("+" + Game.money_str(value), ItemDB.rarity_color(id))
+	var txt := "+" + Game.money_str(value)
+	if Game.streak >= 2 and bonus > 0.0:
+		txt += "  x%d" % Game.streak
+	_popup(txt, ItemDB.rarity_color(id))
+	_collect_plasma(id)
 	Sfx.play_at("crunch", global_position + Vector3(0, -1, 0.5), -4.0, 0.2)
 	if ItemDB.rarity_index(id) >= 2:
 		Sfx.play_at("cash", global_position + Vector3(0, 1, 2), -2.0, 0.0)
 
 ## Organs and blood spray red, everything else spits shreds of its own colour.
+## The cutters squeeze the plasma out and the drain valves pipe it to the tanks.
+func _collect_plasma(id: String) -> void:
+	var l := ItemDB.plasma(id) * float(Game.stats.get("plasma_mult", 1.0))
+	if l <= 0.0:
+		return
+	var got := Game.add_plasma(l)
+	Game.state["plasma_total"] = float(Game.state.get("plasma_total", 0.0)) + got
+	var tanks := get_tree().get_first_node_in_group("plasma_tanks")
+	if tanks and got > 0.0:
+		tanks.pulse(1.0)
+	if got > 0.0 and l >= 1.0:
+		_popup("+%.1f L plasma" % got, Color("ff4040"))
+
 func _bits_color(id: String) -> Color:
 	var d: Dictionary = ItemDB.ITEMS[id]
 	if d["cat"] in ["Organs", "Biological"]:

@@ -284,6 +284,65 @@ func run() -> void:
 	Game.state["upgrades"]["magnet"] = 0
 	Game.recompute_stats()
 
+	print("== plasma blood")
+	var tanks: PlasmaTanks = main.plasma_tanks
+	check(tanks._tanks.size() == 1, "one plasma tank to start")
+	check(Game.streak_hit() == 0.0, "no streak bonus before you buy it")
+	Game.state["plasma"] = 0.0
+	gr.add_items(["heart", "gauze"])
+	for t in 600:
+		await get_tree().physics_frame
+		if gr.queue.is_empty() and gr.slots.is_empty():
+			break
+	check(is_equal_approx(float(Game.state["plasma"]), ItemDB.plasma("heart")), "the grinder pipes a heart's plasma into the tanks (%.2f L), gauze gives none" % float(Game.state["plasma"]))
+	await frames(130)
+	var cans: Array = tanks.cans()
+	check(cans.size() == 1 and is_instance_valid(cans[0]) and cans[0].is_can(), "one portable plasma can by the tanks")
+	var can: LooseItem = cans[0]
+	check(not Game.grindable("plasmacan") and float(ItemDB.ITEMS["plasmacan"]["chance"]) == 0.0, "cans are never found in the junk or ground up")
+	Game.state["plasma"] = 20.0
+	player.global_position = Vector3(11.2, 0.2, -1.0)
+	player.rotation.y = -PI / 2
+	player._pitch = 0.0
+	player.head.rotation.x = 0.0
+	player.velocity = Vector3.ZERO
+	await frames(3)
+	can.interact(player)
+	await frames(3)
+	check(player.held() == can, "E on a can picks it up in your hands, not the bag")
+	check(player._target == tanks, "looking at the plasma tanks while holding the can")
+	Input.action_press("interact")
+	await frames(2)
+	Input.action_release("interact")
+	await frames(2)
+	check(is_equal_approx(can.can_liters(), Game.CAN_CAP) and is_equal_approx(float(Game.state["plasma"]), 20.0 - Game.CAN_CAP), "E fills the can from the tanks (%.1f L in the can)" % can.can_liters())
+	check(player.held() == can and Game.state["inventory"].is_empty(), "the can stays in your hands")
+	player.release_held(Vector3.ZERO)
+	player.global_position = Vector3(-7.4, 0.2, -2.0)
+	player.rotation.y = PI / 2
+	player._pitch = -0.35
+	player.head.rotation.x = -0.35
+	await frames(2)
+	can.global_position = player.camera.global_position + Vector3(-0.8, -0.3, 0.3)
+	player.grab(can)
+	await frames(4)
+	check(player._target == main.generator, "looking at the generator's blood tank while holding the can")
+	var base_speed := Game.grind_speed()
+	Input.action_press("interact")
+	await frames(2)
+	Input.action_release("interact")
+	await frames(2)
+	check(can.can_liters() < 0.01 and float(Game.state["gen_fuel"]) > 11.9, "E pours the can into the generator (%.1f L)" % float(Game.state["gen_fuel"]))
+	check(Game.overdrive() and Game.grind_speed() > base_speed * 1.3, "Blood Overdrive: the shredder runs faster (x%.2f -> x%.2f)" % [base_speed, Game.grind_speed()])
+	player.release_held(Vector3.ZERO)
+	var f0 := float(Game.state["gen_fuel"])
+	gr.add_items(["bodybag"])
+	await secs(1.0)
+	check(float(Game.state["gen_fuel"]) < f0, "the generator burns plasma while the cutters chew")
+	Game.state["gen_fuel"] = 0.0
+	player._pitch = 0.0
+	player.head.rotation.x = 0.0
+
 	print("== upgrades")
 	Game.state["money"] = 1e12
 	var bought := 0
@@ -306,15 +365,54 @@ func run() -> void:
 	field._refresh_column(deep_c)
 	check(main.get_node_or_null("NorthGate") == null and not ("gate" in main), "one room: no gate or restricted cell")
 
+	print("== plasma upgrades")
+	check(gr._extra_blades.size() == 8, "8 extra saw blades welded onto the shafts")
+	await frames(130)
+	check(tanks._tanks.size() == 6 and tanks.cans().size() == 5, "6 plasma tanks and 5 cans")
+	check(tanks._feeder_hose != null and tanks._gen_hose != null, "flesh hoses run to the feeder belt and the generator")
+	Game.state["plasma"] = 50.0
+	Game.state["gen_fuel"] = 0.0
+	var pt0 := float(Game.state["plasma_total"])
+	await secs(1.0)
+	check(float(Game.state["gen_fuel"]) > 0.5 and float(Game.state["plasma"]) < 50.0 + float(Game.state["plasma_total"]) - pt0, "plasma tubing pumps the tanks into the generator (%.1f L)" % float(Game.state["gen_fuel"]))
+	Game.streak = 0
+	Game.streak_left = 0.0
+	var b1 := Game.streak_hit()
+	var b2 := Game.streak_hit()
+	var b3 := Game.streak_hit()
+	check(b1 == 0.0 and b2 > 0.0 and b3 > b2, "streak bonus grows while you keep feeding (+%d%%, +%d%%)" % [int(b2 * 100), int(b3 * 100)])
+	Game.streak_left = 0.01
+	await frames(3)
+	check(Game.streak == 0, "the streak breaks when the shredder goes hungry")
+	Game.state["plasma"] = 0.0
+	Game.state["storage"] = ["gauze", "gauze", "gauze"]
+	await frames(2)
+	var riders0: int = main.conveyor._riders.size()
+	var max_riders := riders0
+	var was_dry := true
+	for t in 120:
+		Game.state["plasma"] = 0.0   # organs still in the grinder would top the tanks back up
+		await get_tree().process_frame
+		max_riders = maxi(max_riders, main.conveyor._riders.size())
+		was_dry = was_dry and main.conveyor.dry
+	check(was_dry and max_riders <= riders0 and Game.state["storage"].size() >= 3, "with the tanks dry the feeder belt stops (riders %d -> max %d, storage %d)" % [riders0, max_riders, Game.state["storage"].size()])
+	Game.state["plasma"] = 300.0
+
 	print("== automation running")
 	Game.state["storage"] = []
 	for i in 30:
 		Game.state["storage"].append("gauze")
 	var m0: float = Game.state["money"]
-	await secs(3.0)
-	var loaders: int = w.workers["monster"].filter(func(m): return m.role == "loader").size()
+	# monsters out digging pick their next job once they're back with empty hands
+	var loaders := 0
+	for t in 40:
+		await secs(0.5)
+		Game.state["storage"].append("gauze")
+		loaders = w.workers["monster"].filter(func(m): return m.role == "loader").size()
+		if loaders > 0:
+			break
 	check(loaders > 0 and loaders <= 7, "with storage backed up, some monsters switch to feeding the shredder (%d of 20)" % loaders)
-	await secs(17.0)
+	await secs(10.0)
 	check(Game.state["money"] > m0, "automation earns money (+%s)" % Game.money_str(Game.state["money"] - m0))
 	check(Game.state["storage"].size() < 30 or g.queue.size() + g.slots.size() > 0, "conveyor and monsters move storage to the grinder (storage %d, queue %d, slots %d, power %s, jammed %s, auto %s)" % [Game.state["storage"].size(), g.queue.size(), g.slots.size(), Game.power_on, g.jammed, Game.stats["auto_feed"]])
 

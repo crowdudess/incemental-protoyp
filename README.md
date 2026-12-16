@@ -28,6 +28,8 @@ dig 6 m below the original surface and you break into the **sealed biohazard lay
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
 | ![Deep hole into the sealed layer](docs/07_deep_hole.png) | ![Settings menu](docs/05b_settings.png) |
+| ![Plasma tanks, hoses and cans](docs/10_plasma_tanks.png) | ![Filling a plasma can](docs/11_plasma_can.png) |
+| ![Generator on Blood Overdrive](docs/12_generator_overdrive.png) | |
 
 ---
 
@@ -98,7 +100,7 @@ them. **Reset to defaults** puts everything back.
    from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
    cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 28 upgrade lines with **499 tiers** in total,
+5. **Upgrade** at the physical terminal. There are 35 upgrade lines with **556 tiers** in total,
    across Scavenging, Processing, Infrastructure and Automation.
 6. **Automate** with conveyors, intake chutes and flesh monsters you buy.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
@@ -110,6 +112,26 @@ them. **Reset to defaults** puts everything back.
   front of you.
 - **Grinder**: motor speed, blade value (×2 every 10 levels), hopper size, and up to 8
   **processing chambers** that bolt onto the machine where you can see them.
+  - **Extra Cutter Blades** (8 levels) weld big serrated saws onto the shafts, one per
+    level: +10% speed and +4% value each.
+  - **Streak Bonus** (10 levels): keep the cutters fed and every item shredded soon after
+    the last one adds to a streak worth up to +180% value. The HUD shows `STREAK xN`, and
+    the streak breaks when the shredder goes hungry.
+- **Plasma blood**: the grinder squeezes plasma out of organs, blood bags, body bags and
+  bio-samples, and pipes it through a flesh hose into a bank of rusted tanks. Each tank has
+  a glass window showing the red level and flesh grown over its base.
+  - Upgrades: **Plasma Extraction** (+15% per level), **Plasma Tank** (+60 L and one more
+    tank you can see each).
+  - The **conveyor belt** (a belt of stitched hide on rusted rollers) runs on plasma. It
+    burns 0.2 L per item it carries and stops dead when the tanks run dry.
+  - **Portable Plasma Cans**: grab one by the tanks (LMB or E: cans go in your hands, never
+    in the bag). Look at the tanks and press E to fill it (12 L), then look at the
+    generator's blood tank and press E to pour it in. Buy more cans at the terminal.
+  - **Plasma Tubing**: a ribbed flesh hose from the tanks to the generator that pumps
+    plasma on its own (5 levels, faster each level). The hoses throb when plasma moves.
+  - **Blood Overdrive**: while the generator has plasma it burns it (only while the cutters
+    are chewing) and the shredder runs +40% faster, plus 10% per **Blood Burner** level.
+    The generator glows red and hums higher.
 - **Power**: chambers and machines draw kW. Generators appear in the power shed as you buy
   them. A power shortfall slows everything down.
 - **You are alone down here.** There are no other people. The help you buy at the terminal
@@ -255,6 +277,7 @@ scripts/
   world/grinder.gd            # the sunken shredder pit: hopper queue, cutters, chambers
   world/grinder_panel.gd      # live status panel
   world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd
+  world/plasma_tanks.gd       # plasma tanks, flesh hoses, portable cans, tubing pump
   player/player.gd            # first-person controller, hands, carts, interaction, inspection
   workers/worker.gd, worker_manager.gd   # the flesh monsters you buy
   systems/events.gd           # random event director
@@ -289,8 +312,12 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
-- buying all 499 upgrade tiers; 20 monsters, which switch to feeding the shredder when
+- buying all 556 upgrade tiers; 20 monsters, which switch to feeding the shredder when
   storage backs up
+- plasma: the grinder pipes a heart's plasma into the tanks, filling a can at the tanks and
+  pouring it into the generator with E, Blood Overdrive speeding up the shredder and burning
+  fuel, tubing pumping on its own, extra saw blades, streaks building and breaking, and the
+  feeder belt stopping when the tanks are dry
 - automation earning money
 - every random event; none of them cuts the power or jams the grinder
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer

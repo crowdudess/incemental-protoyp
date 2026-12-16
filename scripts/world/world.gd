@@ -20,6 +20,7 @@ var storage: StorageBin
 var generator: GeneratorShed
 var subject: TestSubject
 var conveyor: Conveyor
+var plasma_tanks: PlasmaTanks
 var player: Player
 var ui: Node
 var events: EventDirector
@@ -393,6 +394,12 @@ func _build_processing_area() -> void:
 	generator.position = Vector3(-13, 0, -1)
 	add_child(generator)
 	add_obstacle(generator.position + Vector3(0, 0, -1.5), 3.0)
+	add_obstacle(generator.position + Vector3(3.4, 0, -1.0), 0.8)
+	# plasma tanks along the east edge; the grinder pipes plasma into them
+	plasma_tanks = PlasmaTanks.new()
+	add_child(plasma_tanks)
+	for k in 6:
+		add_obstacle(Vector3(13.2, 0, -1.0 - k * 1.35), 0.9)
 	# sorting table (flesh sorters squat here)
 	var table := Node3D.new()
 	table.position = sorting_table_pos
