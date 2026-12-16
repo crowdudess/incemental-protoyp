@@ -52,8 +52,8 @@ func _ready() -> void:
 	await _shot(out + "/03g_grab.png", p.global_position, 0.6, -0.2, false)
 	p.release_held(Vector3.ZERO)
 	# sealed medical containers lying on the junk
-	var sx := -26.0
-	var sz := 34.0
+	var sx := 9.0
+	var sz := 20.0
 	var sy: float = w.height_at(sx, sz)
 	var kinds := ["bodybag", "sharpsbin", "organcooler", "dewar"]
 	for i in kinds.size():
