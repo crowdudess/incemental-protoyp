@@ -155,8 +155,15 @@ func _pit_shots(out: String) -> void:
 
 ## Plasma blood: tanks, hoses, a can in your hands, the generator on overdrive, saws, the hide belt.
 func _plasma_shots(out: String) -> void:
+	await _shot(out + "/10a_tank_pad.png", Vector3(9.0, 0.2, 1.5), -1.1, -0.12)
 	Game.state["money"] = 1e9
-	for id in ["plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaCans", "plasmaCans", "autoFeed", "plasmaTubing", "extraBlades", "extraBlades", "extraBlades", "extraBlades", "streak"]:
+	main.player.open_terminal()
+	await _wait(0.3)
+	main.ui._term_tabs.current_tab = 4
+	await _shot(out + "/05d_terminal_plasma.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._close_all()
+	await _wait(0.3)
+	for id in ["plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaDrain", "plasmaCans", "plasmaCans", "plasmaCans", "autoFeed", "feederLine", "plasmaTubing", "extraBlades", "extraBlades", "extraBlades", "extraBlades", "streak"]:
 		Game.try_buy(id)
 	Game.state["plasma"] = 150.0
 	Game.state["gen_fuel"] = 22.0

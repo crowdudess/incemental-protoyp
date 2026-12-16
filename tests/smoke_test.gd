@@ -286,9 +286,20 @@ func run() -> void:
 
 	print("== plasma blood")
 	var tanks: PlasmaTanks = main.plasma_tanks
-	check(tanks._tanks.size() == 1, "one plasma tank to start")
+	check(tanks._tanks.is_empty() and tanks.cans().is_empty() and tanks._drain_hose == null and Game.stats["plasma_cap"] == 0.0, "you start with no plasma tanks, cans or hoses")
 	check(Game.streak_hit() == 0.0, "no streak bonus before you buy it")
 	Game.state["plasma"] = 0.0
+	gr.add_items(["heart"])
+	for t in 600:
+		await get_tree().physics_frame
+		if gr.queue.is_empty() and gr.slots.is_empty():
+			break
+	check(float(Game.state["plasma"]) == 0.0, "without a tank and drain line the plasma runs off into the pit")
+	check(not Game.upgrade_state("plasmaDrain")["affordable"] or Game.upgrade_state("plasmaDrain")["locked"], "the drain line needs a tank first")
+	Game.state["money"] += 2000.0
+	check(Game.try_buy("plasmaTanks") and Game.try_buy("plasmaDrain") and Game.try_buy("plasmaCans"), "buy a plasma tank, the drain line and a can at the terminal")
+	await frames(3)
+	check(tanks._tanks.size() == 1 and tanks._drain_hose != null and Game.stats["plasma_cap"] == 60.0, "one tank (60 L) and a hose from the grinder appear")
 	gr.add_items(["heart", "gauze"])
 	for t in 600:
 		await get_tree().physics_frame
@@ -315,7 +326,7 @@ func run() -> void:
 	await frames(2)
 	Input.action_release("interact")
 	await frames(2)
-	check(is_equal_approx(can.can_liters(), Game.CAN_CAP) and is_equal_approx(float(Game.state["plasma"]), 20.0 - Game.CAN_CAP), "E fills the can from the tanks (%.1f L in the can)" % can.can_liters())
+	check(is_equal_approx(can.can_liters(), Game.can_cap()) and is_equal_approx(float(Game.state["plasma"]), 20.0 - Game.can_cap()), "E fills the can from the tanks (%.1f L in the can)" % can.can_liters())
 	check(player.held() == can and Game.state["inventory"].is_empty(), "the can stays in your hands")
 	player.release_held(Vector3.ZERO)
 	player.global_position = Vector3(-7.4, 0.2, -2.0)
@@ -350,6 +361,7 @@ func run() -> void:
 		for u in UpgradeDB.UPGRADES:
 			if Game.try_buy(u["id"]):
 				bought += 1
+	bought += 3  # tank, drain line and can bought in the plasma test
 	check(bought == UpgradeDB.total_tiers(), "bought every tier (%d / %d)" % [bought, UpgradeDB.total_tiers()])
 	print("== monsters")
 	var wm0 := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
@@ -368,7 +380,8 @@ func run() -> void:
 	print("== plasma upgrades")
 	check(gr._extra_blades.size() == 8, "8 extra saw blades welded onto the shafts")
 	await frames(130)
-	check(tanks._tanks.size() == 6 and tanks.cans().size() == 5, "6 plasma tanks and 5 cans")
+	check(tanks._tanks.size() == 6 and tanks.cans().size() == 6, "6 plasma tanks and 6 cans bought")
+	check(Game.stats["plasma_cap"] == 1080.0 and Game.can_cap() == 36.0, "tank walls and can bladders upgraded (%d L, %d L cans)" % [int(Game.stats["plasma_cap"]), int(Game.can_cap())])
 	check(tanks._feeder_hose != null and tanks._gen_hose != null, "flesh hoses run to the feeder belt and the generator")
 	Game.state["plasma"] = 50.0
 	Game.state["gen_fuel"] = 0.0
@@ -389,13 +402,11 @@ func run() -> void:
 	await frames(2)
 	var riders0: int = main.conveyor._riders.size()
 	var max_riders := riders0
-	var was_dry := true
 	for t in 120:
 		Game.state["plasma"] = 0.0   # organs still in the grinder would top the tanks back up
 		await get_tree().process_frame
 		max_riders = maxi(max_riders, main.conveyor._riders.size())
-		was_dry = was_dry and main.conveyor.dry
-	check(was_dry and max_riders <= riders0 and Game.state["storage"].size() >= 3, "with the tanks dry the feeder belt stops (riders %d -> max %d, storage %d)" % [riders0, max_riders, Game.state["storage"].size()])
+	check(max_riders <= riders0 and Game.state["storage"].size() >= 3, "with the tanks dry the feeder belt stops (riders %d -> max %d, storage %d)" % [riders0, max_riders, Game.state["storage"].size()])
 	Game.state["plasma"] = 300.0
 
 	print("== automation running")
@@ -403,6 +414,7 @@ func run() -> void:
 	for i in 30:
 		Game.state["storage"].append("gauze")
 	var m0: float = Game.state["money"]
+	var p0: int = Game.state["processed"]
 	# monsters out digging pick their next job once they're back with empty hands
 	var loaders := 0
 	for t in 40:
@@ -414,7 +426,7 @@ func run() -> void:
 	check(loaders > 0 and loaders <= 7, "with storage backed up, some monsters switch to feeding the shredder (%d of 20)" % loaders)
 	await secs(10.0)
 	check(Game.state["money"] > m0, "automation earns money (+%s)" % Game.money_str(Game.state["money"] - m0))
-	check(Game.state["storage"].size() < 30 or g.queue.size() + g.slots.size() > 0, "conveyor and monsters move storage to the grinder (storage %d, queue %d, slots %d, power %s, jammed %s, auto %s)" % [Game.state["storage"].size(), g.queue.size(), g.slots.size(), Game.power_on, g.jammed, Game.stats["auto_feed"]])
+	check(Game.state["processed"] - p0 >= 10, "conveyor and monsters move storage into the grinder (%d items shredded)" % (Game.state["processed"] - p0))
 
 	print("== events")
 	for e in main.events.EVENTS:

@@ -2,10 +2,11 @@ class_name PlasmaTanks
 extends Node3D
 ## The plasma blood line. The shredder squeezes plasma out of organs and blood
 ## and pipes it through a flesh hose into a bank of rusted tanks. From there:
-##  - a hose feeds the conveyor belt (built with the Automatic Feeder), which burns plasma to run,
-##  - Plasma Tubing pumps it on its own into the generator's blood tank,
-##  - or you fill a Portable Plasma Can here and carry it to the generator yourself.
-## One tank is visible per Plasma Tank level, in a row along the east edge of the platform.
+##  - the Feeder Plasma Line feeds the conveyor belt, which burns plasma to run,
+##  - the Generator Plasma Line pumps it on its own into the generator's blood tank,
+##  - or you fill a Plasma Can here and carry it to the generator yourself.
+## Nothing here is free: you start with an empty concrete pad and buy every tank, can and
+## hose at the terminal (PLASMA BLOOD). One tank stands per Buy Plasma Tank level.
 
 const GRINDER_ROUTE := [Vector3(2.3, 0.9, -0.6), Vector3(2.9, 0.1, -0.6), Vector3(12.3, 0.1, -0.6), Vector3(12.65, 0.45, -1.0)]
 const FEEDER_ROUTE := [Vector3(13.2, 0.25, -0.45), Vector3(13.2, 0.1, 3.7), Vector3(6.4, 0.1, 3.7), Vector3(6.1, 1.15, 4.1)]
@@ -14,6 +15,8 @@ const GEN_ROUTE := [Vector3(13.75, 0.25, -1.0), Vector3(15.4, 0.1, -1.0), Vector
 var _tanks: Array = []        # {root, fluid}
 var _feeder_hose: Node3D
 var _gen_hose: Node3D
+var _drain_hose: Node3D
+var _pad_sign: Node3D
 var _cans: Array = []         # LooseItem per can, index = slot in Game.state["cans"]
 var _flow_glow := 0.0         # hose glow, kicked up whenever plasma moves
 var _gurgle_t := 0.0
@@ -27,15 +30,24 @@ func _ready() -> void:
 	_label.position = Vector3(-0.6, 2.75, 0.0)
 	_label.rotation.y = -PI / 2
 	add_child(_label)
-	# the hose from the shredder is always there: the grinder collects the plasma
-	get_parent().add_child.call_deferred(MF.tube(GRINDER_ROUTE, 0.08))
+	# an empty pad until you buy the first tank
+	add_child(MF.box(Vector3(1.6, 0.1, 8.6), MF.concrete(), Vector3(0, 0.05, -3.4)))
+	_pad_sign = MF.sign_board("PLASMA TANKS\nBUY AT TERMINAL", 2.4, 1.1, Color("6a1a14"), Color("e8c8b0"))
+	_pad_sign.position = Vector3(0, 1.2, 0)
+	_pad_sign.rotation.y = -PI / 2
+	add_child(_pad_sign)
 	Game.stats_changed.connect(_refresh)
 	_refresh.call_deferred()
 
 func _refresh() -> void:
 	while _tanks.size() < int(Game.stats["plasma_tanks"]):
 		_add_tank()
-	if Game.stats["auto_feed"] and _feeder_hose == null:
+	_pad_sign.visible = _tanks.is_empty()
+	_label.visible = not _tanks.is_empty()
+	if Game.stats["plasma_drain"] and _drain_hose == null:
+		_drain_hose = MF.tube(GRINDER_ROUTE, 0.08)
+		get_parent().add_child(_drain_hose)
+	if Game.stats["feeder_line"] and _feeder_hose == null:
 		_feeder_hose = MF.tube(FEEDER_ROUTE, 0.06)
 		get_parent().add_child(_feeder_hose)
 	if Game.stats["tubing_flow"] > 0.0 and _gen_hose == null:
@@ -165,9 +177,13 @@ func pulse(amount := 1.0) -> void:
 
 # ---------------- interaction ----------------
 func interact_prompt(_player) -> String:
+	if _tanks.is_empty():
+		return "Empty tank pad: buy a Plasma Tank at the terminal (PLASMA BLOOD)"
 	var line := "Plasma tanks  [color=#ff6060]%.1f / %d L[/color]" % [float(Game.state["plasma"]), int(Game.stats["plasma_cap"])]
-	if Game.stats["tubing_flow"] <= 0.0:
-		line += "   grab a plasma can to carry some to the generator"
+	if not Game.stats["plasma_drain"]:
+		line += "   [color=#c06040]no drain line from the grinder[/color]"
+	elif Game.stats["tubing_flow"] <= 0.0:
+		line += "   fill a plasma can here and carry it to the generator"
 	return line
 
 func interact_hold_time(_player) -> float:
@@ -177,14 +193,14 @@ func interact(_player) -> void:
 	pass
 
 func can_prompt(_player, can: LooseItem) -> String:
-	if can.can_liters() >= Game.CAN_CAP - 0.05:
+	if can.can_liters() >= Game.can_cap() - 0.05:
 		return "[color=#c0a060]The can is full[/color]"
 	if float(Game.state["plasma"]) < 0.05:
 		return "[color=#c06040]The tanks are empty[/color]"
 	return "[E] Fill the can from the tanks (%.1f L in the tanks)" % float(Game.state["plasma"])
 
 func can_use(_player, can: LooseItem) -> void:
-	var got := Game.take_plasma(Game.CAN_CAP - can.can_liters())
+	var got := Game.take_plasma(Game.can_cap() - can.can_liters())
 	if got <= 0.0:
 		Sfx.play("deny", -8.0, 0.0)
 		return

@@ -29,7 +29,7 @@ dig 6 m below the original surface and you break into the **sealed biohazard lay
 | ![Inspect](docs/04_inspect.png) | ![Late game](docs/06_late_game.png) |
 | ![Deep hole into the sealed layer](docs/07_deep_hole.png) | ![Settings menu](docs/05b_settings.png) |
 | ![Plasma tanks, hoses and cans](docs/10_plasma_tanks.png) | ![Filling a plasma can](docs/11_plasma_can.png) |
-| ![Generator on Blood Overdrive](docs/12_generator_overdrive.png) | |
+| ![Generator on Blood Overdrive](docs/12_generator_overdrive.png) | ![Plasma tab at the terminal](docs/05d_terminal_plasma.png) |
 
 ---
 
@@ -100,8 +100,8 @@ them. **Reset to defaults** puts everything back.
    from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
    cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 35 upgrade lines with **556 tiers** in total,
-   across Scavenging, Processing, Infrastructure and Automation.
+5. **Upgrade** at the physical terminal. There are 40 upgrade lines with **579 tiers** in total,
+   across Scavenging, Processing, Infrastructure, Automation and Plasma Blood.
 6. **Automate** with conveyors, intake chutes and flesh monsters you buy.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
 
@@ -118,22 +118,26 @@ them. **Reset to defaults** puts everything back.
     the last one adds to a streak worth up to +180% value. The HUD shows `STREAK xN`, and
     the streak breaks when the shredder goes hungry.
 - **Plasma blood**: the grinder squeezes plasma out of organs, blood bags, body bags and
-  bio-samples, and pipes it through a flesh hose into a bank of rusted tanks. Each tank has
-  a glass window showing the red level and flesh grown over its base.
-  - Upgrades: **Plasma Extraction** (+15% per level), **Plasma Tank** (+60 L and one more
-    tank you can see each).
-  - The **conveyor belt** (a belt of stitched hide on rusted rollers) runs on plasma. It
-    burns 0.2 L per item it carries and stops dead when the tanks run dry.
-  - **Portable Plasma Cans**: grab one by the tanks (LMB or E: cans go in your hands, never
-    in the bag). Look at the tanks and press E to fill it (12 L), then look at the
-    generator's blood tank and press E to pour it in. Buy more cans at the terminal.
-  - **Plasma Tubing**: a ribbed flesh hose from the tanks to the generator that pumps
-    plasma on its own (5 levels, faster each level). The hoses throb when plasma moves.
+  bio-samples. **You start with none of the plasma gear**: an empty concrete pad with a
+  "BUY AT TERMINAL" sign. Everything is bought on the terminal's **PLASMA BLOOD** tab:
+  - **Buy Plasma Tank** (up to 6): a rusted tank with a glass window showing the red
+    level and flesh grown over its base, 60 L each. **Reinforced Tank Walls** gives +25%
+    capacity per level (8 levels).
+  - **Grinder Drain Line**: the flesh hose from under the cutters to the tanks. Until you
+    have a tank and this line, the plasma runs off into the pit. **Plasma Extraction**
+    gives +15% plasma per item.
+  - **Buy Plasma Can** (up to 6): small rusted cans with a flesh bladder (12 L). Grab one
+    (LMB or E; cans go in your hands, never in the bag). Look at the tanks and press E to
+    fill it, then look at the generator's blood tank and press E to pour it in.
+    **Bigger Can Bladders** gives +4 L per can (6 levels).
+  - **Feeder Plasma Line**: the hose to the conveyor belt (a belt of stitched hide on
+    rusted rollers). The belt runs on plasma, 0.2 L per item, and stays dead without the
+    line or when the tanks are dry.
+  - **Generator Plasma Line**: a hose that pumps the tanks into the generator on its own.
+    **Flesh Hose Pump** makes it pump faster (8 levels). The hoses throb when plasma moves.
   - **Blood Overdrive**: while the generator has plasma it burns it (only while the cutters
     are chewing) and the shredder runs +40% faster, plus 10% per **Blood Burner** level.
     The generator glows red and hums higher.
-- **Power**: chambers and machines draw kW. Generators appear in the power shed as you buy
-  them. A power shortfall slows everything down.
 - **You are alone down here.** There are no other people. The help you buy at the terminal
   are monsters.
   - Helpers are **rusted machine parts grown over with human flesh**: a stitched lump of
@@ -312,11 +316,12 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
-- buying all 556 upgrade tiers; 20 monsters, which switch to feeding the shredder when
+- buying all 579 upgrade tiers; 20 monsters, which switch to feeding the shredder when
   storage backs up
-- plasma: the grinder pipes a heart's plasma into the tanks, filling a can at the tanks and
+- plasma: you start with no tanks, cans or hoses and plasma runs off into the pit; after
+  buying a tank and the drain line the grinder pipes a heart's plasma into the tanks, filling a can at the tanks and
   pouring it into the generator with E, Blood Overdrive speeding up the shredder and burning
-  fuel, tubing pumping on its own, extra saw blades, streaks building and breaking, and the
+  fuel, the generator line pumping on its own, tank walls and can bladders, extra saw blades, streaks building and breaking, and the
   feeder belt stopping when the tanks are dry
 - automation earning money
 - every random event; none of them cuts the power or jams the grinder

@@ -30,7 +30,6 @@ var rng := RandomNumberGenerator.new()
 var streak := 0               # items shredded back to back (Streak Bonus)
 var streak_left := 0.0        # seconds until the streak breaks
 
-const CAN_CAP := 12.0         # liters in one portable plasma can
 const GEN_FUEL_CAP := 30.0    # liters the generator's blood tank holds
 const FEED_COST := 0.2        # liters of plasma the feeder belt burns per item it carries
 
@@ -64,7 +63,7 @@ func fresh_state(prestige: Dictionary) -> Dictionary:
 		"play_time": 0.0,
 		"events": 0,
 		"intro_done": false,
-		"plasma": 10.0,       # liters of plasma blood in the tanks
+		"plasma": 0.0,        # liters of plasma blood in the tanks (you start with no tanks)
 		"gen_fuel": 0.0,      # liters in the generator's blood tank
 		"plasma_total": 0.0,  # liters collected, ever
 		"cans": [],           # liters in each portable can (the cans respawn by the tanks)
@@ -100,6 +99,10 @@ func add_plasma(liters: float) -> float:
 	return got
 
 ## Draw plasma from the tanks; returns the liters you got.
+## Liters one portable can holds (Bigger Can Bladders).
+func can_cap() -> float:
+	return float(stats.get("can_cap", 12.0))
+
 func take_plasma(liters: float) -> float:
 	var got := minf(float(state["plasma"]), maxf(0.0, liters))
 	state["plasma"] = float(state["plasma"]) - got
@@ -356,6 +359,16 @@ func load_game() -> void:
 	if old > 0:
 		ups["monsters"] = mini(20, int(ups.get("monsters", 0)) + old)
 	ups.erase("security")  # only reduced breakdowns and outages, which no longer happen
+	# Plasma Tubing used to stack flow levels; now it's one line plus the Flesh Hose Pump
+	if int(ups.get("plasmaTubing", 0)) > 1:
+		ups["hosePump"] = mini(8, int(ups.get("hosePump", 0)) + int(ups["plasmaTubing"]) - 1)
+		ups["plasmaTubing"] = 1
+	for k in ups.keys():
+		var u := UpgradeDB.get_upgrade(k)
+		if u.is_empty():
+			ups.erase(k)
+		else:
+			ups[k] = mini(int(ups[k]), int(u["max"]))
 	# drop unknown item ids from older saves
 	fresh["inventory"] = fresh["inventory"].filter(func(i): return ItemDB.ITEMS.has(i))
 	fresh["storage"] = fresh["storage"].filter(func(i): return ItemDB.ITEMS.has(i))

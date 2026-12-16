@@ -93,7 +93,7 @@ func can_liters() -> float:
 	return float(cans[i]) if i >= 0 and i < cans.size() else float(get_meta("liters", 0.0))
 
 func set_can_liters(l: float) -> void:
-	l = clampf(l, 0.0, Game.CAN_CAP)
+	l = clampf(l, 0.0, Game.can_cap())
 	var i := int(get_meta("can_index", -1))
 	var cans: Array = Game.state["cans"]
 	if i >= 0 and i < cans.size():
@@ -108,13 +108,13 @@ func refresh_can() -> void:
 		return
 	var lvl := find_child("Level", true, false) as Node3D
 	if lvl:
-		var f := clampf(can_liters() / Game.CAN_CAP, 0.0, 1.0)
+		var f := clampf(can_liters() / Game.can_cap(), 0.0, 1.0)
 		lvl.visible = f > 0.01
 		lvl.scale.y = maxf(0.02, f)
 		lvl.position.y = 0.05 + 0.32 * f / 2.0
 
 func can_tag() -> String:
-	return "[color=#ff6060]%.1f / %d L plasma[/color]" % [can_liters(), int(Game.CAN_CAP)]
+	return "[color=#ff6060]%.1f / %d L plasma[/color]" % [can_liters(), int(Game.can_cap())]
 
 func is_locked() -> bool:
 	return ItemDB.ITEMS[item_id].has("locked")

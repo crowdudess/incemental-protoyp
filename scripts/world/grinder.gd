@@ -543,9 +543,17 @@ func _finish(s: Dictionary) -> void:
 
 ## Organs and blood spray red, everything else spits shreds of its own colour.
 ## The cutters squeeze the plasma out and the drain valves pipe it to the tanks.
+var _plasma_hint := false
+
 func _collect_plasma(id: String) -> void:
 	var l := ItemDB.plasma(id) * float(Game.stats.get("plasma_mult", 1.0))
 	if l <= 0.0:
+		return
+	if not Game.stats["plasma_drain"]:
+		# no tank or no drain line bought yet: it runs off into the pit
+		if not _plasma_hint and l >= 1.0:
+			_plasma_hint = true
+			Game.say("Plasma blood runs off the cutters into the pit. Buy a Plasma Tank and the Grinder Drain Line to keep it.", Color("ff7070"))
 		return
 	var got := Game.add_plasma(l)
 	Game.state["plasma_total"] = float(Game.state.get("plasma_total", 0.0)) + got

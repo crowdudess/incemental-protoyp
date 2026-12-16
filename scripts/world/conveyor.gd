@@ -102,7 +102,7 @@ func _build_sorter() -> void:
 func _process(delta: float) -> void:
 	if not _built or Game.paused_world:
 		return
-	dry = float(Game.state["plasma"]) < Game.FEED_COST
+	dry = not Game.stats["feeder_line"] or float(Game.state["plasma"]) < Game.FEED_COST
 	var on := Game.power_on and not dry
 	var spd: float = Game.stats["conveyor_speed"] * (1.0 if on else 0.0)
 	_belt_mat.uv1_offset.y -= delta * spd * 0.5

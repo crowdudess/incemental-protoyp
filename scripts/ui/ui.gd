@@ -262,7 +262,7 @@ func _process(delta: float) -> void:
 	elif world and world.grinder.jammed:
 		warn = "GRINDER JAMMED"
 	elif world and world.conveyor and world.conveyor.dry and Game.stats["auto_feed"] and not Game.state["storage"].is_empty():
-		warn = "FEEDER DRY - NO PLASMA IN THE TANKS"
+		warn = "FEEDER DRY - NO PLASMA IN THE TANKS" if Game.stats["feeder_line"] else "FEEDER DEAD - BUY THE FEEDER PLASMA LINE"
 	if Game.loot_boost > 1.0:
 		warn = "DISCOVERY SURGE" if warn == "" else warn
 	if Game.value_buff > 0.0 and warn == "":
