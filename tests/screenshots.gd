@@ -128,9 +128,16 @@ func _helper_shots(out: String) -> void:
 		all[i].rotation.y = PI * 0.85 + i * 0.4
 	all[0]._anim_work = true
 	await _shot(out + "/08_helpers.png", Vector3(2.2, 0.2, 9.6), PI * 0.93, -0.32)
-	Game.state["biomass"] = 30.0
-	await _wait(3.0)
-	await _shot(out + "/09_vat.png", Vector3(4.1, 0.2, 16.6), -PI * 0.42, -0.12)
+	Game.state["vat_parts"] = ["eyeball", "intestine", "piston"]
+	var vp: Vector3 = w.vat.global_position
+	for i in 3:
+		LooseItem.spawn(w, ["stomach", "piston", "wiring"][i], vp + Vector3(-1.6 + i * 0.35, 0.4, 1.4))
+	await _wait(1.5)
+	await _shot(out + "/09_vat.png", vp + Vector3(-1.8, 0.2, 2.6), -PI * 0.2, -0.22)
+	for i in 3:
+		LooseItem.spawn(w, ["servo", "piston", "wiring"][i], Vector3(-1.0 + i * 0.5, 0.5, 10.6))
+	await _wait(1.0)
+	await _shot(out + "/09b_parts.png", Vector3(-0.5, 0.2, 12.0), 0.0, -0.75)
 
 ## Waste dropped into the shredder pit: falling, then being chewed up.
 func _pit_shots(out: String) -> void:

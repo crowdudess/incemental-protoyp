@@ -44,6 +44,13 @@ const ITEMS := {
 	"labglass": {"name": "Laboratory Glassware", "cat": "Laboratory", "rarity": "uncommon", "weight": 0.65, "value": 16.0, "tier": 0, "shape": "vial", "color": Color("a0c0c8"), "chance": 7.0,
 		"desc": "Beakers and flasks, some fused together by heat."},
 	# ---- organs (biological waste: grab them, throw them in the grinder) ----
+	# rusted parts torn out of dead hospital machines: grind them, or use them to grow helpers
+	"piston": {"name": "Gurney Hydraulic Piston", "cat": "Parts", "rarity": "common", "weight": 1.4, "value": 4.0, "tier": 0, "shape": "piston", "color": Color("7a4a2a"), "chance": 10.0,
+		"desc": "The lift cylinder from a hospital gurney, rusted solid at one end. Still pumps, sort of."},
+	"wiring": {"name": "Monitor Wiring Harness", "cat": "Parts", "rarity": "common", "weight": 0.6, "value": 3.0, "tier": 0, "shape": "wiring", "color": Color("3a3632"), "chance": 11.0,
+		"desc": "A knot of frayed cables and corroded connectors ripped out of a patient monitor."},
+	"servo": {"name": "Ventilator Motor", "cat": "Parts", "rarity": "uncommon", "weight": 2.2, "value": 12.0, "tier": 0, "shape": "servo", "color": Color("6a5a48"), "chance": 5.0,
+		"desc": "The rusted bellows motor from a ventilator. It turns over when you shake it, like it wants to breathe."},
 	"eyeball": {"name": "Loose Eyeball", "cat": "Organs", "rarity": "common", "weight": 0.2, "value": 3.0, "tier": 0, "shape": "eye", "color": Color("e8e2d8"), "chance": 14.0,
 		"desc": "It rolls to face you no matter how you set it down."},
 	"intestine": {"name": "Coiled Intestine", "cat": "Organs", "rarity": "common", "weight": 2.9, "value": 4.0, "tier": 0, "shape": "intestine", "color": Color("c07a70"), "chance": 14.0,

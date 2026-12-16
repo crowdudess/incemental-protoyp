@@ -451,6 +451,39 @@ static func item_mesh(id: String) -> Node3D:
 			handle.rotation.z = PI / 2
 			root.add_child(handle)
 			root.add_child(box(Vector3(0.14, 0.08, 0.01), mat(Color("e8c020"), 0.6), Vector3(0, -0.02, 0.13)))
+		"piston":
+			var corr := rust()
+			var barrel := cyl(0.05, 0.05, 0.24, corr)
+			barrel.rotation.z = PI / 2
+			barrel.position.x = -0.06
+			root.add_child(barrel)
+			var rod := cyl(0.018, 0.018, 0.2, mat(Color("8a8a86"), 0.3, 0.9))
+			rod.rotation.z = PI / 2
+			rod.position.x = 0.14
+			root.add_child(rod)
+			for x in [-0.19, 0.24]:
+				var eye := cyl(0.03, 0.03, 0.03, corr)
+				eye.position.x = x
+				root.add_child(eye)
+		"wiring":
+			var cols := [Color("2a2622"), Color("8a2a1a"), Color("2a4a7a"), Color("b09a30")]
+			for i in 7:
+				var w := cyl(0.008, 0.008, 0.3, mat(cols[i % cols.size()], 0.7))
+				w.rotation = Vector3(randf_range(-1, 1), randf_range(0, PI), PI / 2 + randf_range(-0.6, 0.6))
+				w.position = Vector3(randf_range(-0.04, 0.04), randf_range(-0.03, 0.03), randf_range(-0.04, 0.04))
+				root.add_child(w)
+			root.add_child(box(Vector3(0.06, 0.03, 0.04), rust(), Vector3(0.14, 0, 0)))
+			root.add_child(box(Vector3(0.05, 0.03, 0.04), mat(Color("1a1a1a"), 0.6), Vector3(-0.14, 0.01, 0.02)))
+		"servo":
+			var corr2 := rust()
+			root.add_child(cyl(0.09, 0.09, 0.18, corr2))
+			root.add_child(box(Vector3(0.24, 0.04, 0.2), corr2, Vector3(0, -0.1, 0)))
+			var shaft := cyl(0.015, 0.015, 0.1, mat(Color("9a9a96"), 0.3, 0.9))
+			shaft.position.y = 0.13
+			root.add_child(shaft)
+			for i in 6:
+				var fin := box(Vector3(0.19, 0.012, 0.012), mat(Color("4a3a2c"), 0.8, 0.4), Vector3(0, -0.06 + i * 0.025, 0.09))
+				root.add_child(fin)
 		"dewar":
 			root.add_child(cyl(0.16, 0.16, 0.42, mat(c, 0.25, 0.9), Vector3(0, 0, 0), 16))
 			root.add_child(cyl(0.09, 0.12, 0.08, mat(Color("9aa0a6"), 0.3, 0.9), Vector3(0, 0.25, 0), 14))

@@ -114,12 +114,24 @@ them. **Reset to defaults** puts everything back.
 - **Power**: chambers and machines draw kW. Generators appear in the power shed as you buy
   them. A power shortfall slows everything down.
 - **You are alone down here.** Nobody can be hired. The only help is what you grow:
-  - Drop organs (and blood or tissue samples) into the **Biomass Vat** on the platform: throw
-    them in, or stand at its edge and drop them from your bag with G. Their flesh becomes
-    biomass; rarer flesh is worth more. Anything that isn't flesh is spat back out.
-  - When there's enough, the mass in the vat starts to beat. A few seconds later a helper
-    climbs out and goes to work. Each one costs 30% more flesh than the last.
-  - **E** on the vat picks what it grows next.
+  - Every helper takes **6 pieces**: organs and rusted machine parts torn out of dead
+    hospital equipment. Drop them into the **Biomass Vat** on the platform: throw them in,
+    or stand at its edge and drop them from your bag with G. The vat shows a checklist
+    ([x] in, [ ] still needed). Anything the recipe doesn't need is spat back out.
+  - When the 6th piece goes in, the mass in the vat starts to beat. A few seconds later
+    the helper climbs out and goes to work, and the vat is empty for the next one.
+  - **E** on the vat changes what it grows. Pieces that fit the new recipe stay in; the
+    rest float back out.
+
+    | Helper | The 6 pieces |
+    | --- | --- |
+    | Collector | Eyeball, Intestine, Stomach, 2 × Gurney Hydraulic Piston, Monitor Wiring Harness |
+    | Loader | Eyeball, Lung, Liver, 2 × Gurney Hydraulic Piston, Ventilator Motor |
+    | Sorter | 2 × Eyeball, Brain, Ventilator Motor, 2 × Monitor Wiring Harness |
+    | Mechanic | Heart, Kidney, 2 × Ventilator Motor, Gurney Hydraulic Piston, Monitor Wiring Harness |
+
+  - The three machine parts are new finds in the junk (pistons and wiring are common, motors
+    uncommon). You can grind them too, but they're worth far more in the vat.
   - Helpers are **rusted machine parts grown over with human flesh**: a stitched lump of
     meat with corroded plates bolted in, six rusted piston legs with raw flesh at the
     joints, a corroded motor on its back cabled into the meat, a rusted cage for finds, an
@@ -295,8 +307,9 @@ The smoke test drives the real game:
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
 - buying all 489 upgrade tiers (helpers can't be bought)
-- the Biomass Vat: organs become biomass, gauze is spat out, a collector climbs out after the
-  heartbeats, E picks what grows next
+- the Biomass Vat: a collector takes 6 pieces, a kidney it doesn't need is spat out,
+  nothing grows at 5/6, it beats at 6/6 and a collector climbs out, and changing the recipe
+  keeps the pieces that fit
 - automation earning money
 - every random event, with mechanics recovering from them
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer

@@ -1,10 +1,10 @@
 class_name BiomassVat
 extends Node3D
-## The only way to get help down here: grow it. Drop organs (and blood, tissue samples) into
-## this glass vat of red fluid. Their flesh becomes biomass. When there is enough for the
-## next helper, the mass inside starts to beat, and a few seconds later something climbs
-## out and goes to work. E on the vat picks what it grows next.
-## Anything that isn't flesh is spat back out.
+## The only way to get help down here: grow it. Every helper takes 6 pieces, organs and rusted
+## machine parts (see "parts" in UpgradeDB). Drop them into this glass vat of red fluid. When
+## the last piece goes in, the mass inside starts to beat, and a few seconds later something
+## climbs out and goes to work. E on the vat picks what it grows next.
+## Anything the recipe doesn't need is spat back out.
 
 const RADIUS := 0.8
 const TOP := 1.3              # rim height: drop things in from the edge (G) or throw them
@@ -69,8 +69,9 @@ func _ready() -> void:
 	add_child(sign)
 	add_child(MF.box(Vector3(0.06, 1.0, 0.06), steel, Vector3(-0.5, 1.55, -0.25)))
 	add_child(MF.box(Vector3(0.06, 1.0, 0.06), steel, Vector3(0.5, 1.55, -0.25)))
-	_label = MF.label("", 22, Color("ffb0a0"), 6)
-	_label.position = Vector3(0, 1.62, RADIUS + 0.1)
+	_label = MF.label("", 18, Color("ffb0a0"), 6)
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_label.position = Vector3(0, 1.5, RADIUS + 0.15)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(_label)
 	# walls you can't walk through, open on top; a floor at the bottom of the tank
@@ -110,31 +111,47 @@ func _ready() -> void:
 func recipe() -> String:
 	return str(Game.state.get("vat_recipe", "collectors"))
 
-func biomass() -> float:
-	return float(Game.state.get("biomass", 0.0))
+## Pieces already in the vat.
+func parts() -> Array:
+	if not Game.state.has("vat_parts"):
+		Game.state["vat_parts"] = []
+	return Game.state["vat_parts"]
 
-func need() -> float:
-	return UpgradeDB.grow_cost(recipe(), Game.level(recipe()))
+## Pieces the current recipe still needs (repeats included).
+func missing() -> Array:
+	var need: Array = UpgradeDB.recipe(recipe()).duplicate()
+	for p in parts():
+		need.erase(p)
+	return need
+
+func progress() -> float:
+	return float(parts().size()) / maxf(1.0, UpgradeDB.recipe(recipe()).size())
 
 func full(id: String) -> bool:
 	return Game.level(id) >= int(UpgradeDB.get_upgrade(id)["max"])
 
-static func is_flesh(id: String) -> bool:
-	return ItemDB.ITEMS[id]["cat"] in ["Organs", "Biological"]
+## Does this item go into any helper at all?
+static func is_part(id: String) -> bool:
+	for r in ROLES:
+		if UpgradeDB.recipe(r).has(id):
+			return true
+	return false
 
-## How much biomass an item gives: its weight, more for rarer flesh.
-static func flesh_value(id: String) -> float:
-	return float(ItemDB.ITEMS[id]["weight"]) * (1.0 + ItemDB.rarity_index(id) * 0.5)
+static func role_name(r: String) -> String:
+	return ROLE_WORDS[r].split(" - ")[0]
 
 func _take(body: Node) -> void:
 	if not (body is LooseItem) or body.is_queued_for_deletion() or body.has_meta("held") or body.has_meta("dissolving"):
 		return
 	var id: String = body.item_id
-	if not is_flesh(id):
+	if _gestating >= 0.0 or not missing().has(id):
 		body.linear_velocity = Vector3(randf_range(-1, 1), 6.0, 0) + (body.global_position - global_position).normalized() * 2.0
 		if _reject_t <= 0.0:
 			_reject_t = 2.0
-			Game.say("The vat spits out the %s. It only wants flesh." % Game.item_name(id), Color("c0a060"))
+			var why := "Something is already forming."
+			if _gestating < 0.0:
+				why = ("It already has enough of those for a %s." if UpgradeDB.recipe(recipe()).has(id) else "A %s doesn't need one.") % role_name(recipe()).to_lower()
+			Game.say("The vat spits out the %s. %s Still needed: %s" % [Game.item_name(id), why, _missing_text()], Color("c0a060"))
 		Sfx.play_at("bubble", global_position + Vector3(0, 1, 0), -6.0, 0.3)
 		return
 	feed(id)
@@ -149,11 +166,26 @@ func _take(body: Node) -> void:
 	tw.tween_property(body, "scale", Vector3.ONE * 0.05, 1.4)
 	tw.chain().tween_callback(body.queue_free)
 
-## Add one item's flesh to the vat (also used by tests and tools).
-func feed(id: String) -> void:
-	Game.state["biomass"] = biomass() + flesh_value(id)
+## Put one piece into the vat (also used by tests and tools). Returns false if not needed.
+func feed(id: String) -> bool:
+	if not missing().has(id):
+		return false
+	parts().append(id)
+	var left := missing().size()
+	if left > 0:
+		Game.say("%s into the vat. %d more piece(s): %s" % [Game.item_name(id), left, _missing_text()], Color("c08070"))
 	Sfx.play_at("squelch", global_position + Vector3(0, 1, 0), -4.0, 0.2)
 	Sfx.play_at("bubble", global_position + Vector3(0, 1, 0), -8.0, 0.3)
+	return true
+
+func _missing_text() -> String:
+	var counts := {}
+	for p in missing():
+		counts[p] = counts.get(p, 0) + 1
+	var out: Array = []
+	for p in counts:
+		out.append(("%d x %s" % [counts[p], Game.item_name(p)]) if counts[p] > 1 else Game.item_name(p))
+	return ", ".join(out) if not out.is_empty() else "nothing"
 
 func _process(delta: float) -> void:
 	if Game.paused_world:
@@ -166,8 +198,8 @@ func _process(delta: float) -> void:
 		for b in _mouth.get_overlapping_bodies():
 			_take(b)
 	var r := recipe()
-	var f := clampf(biomass() / maxf(0.1, need()), 0.0, 1.0)
-	# the mass grows with the biomass, and beats while something is forming
+	var f := progress()
+	# the mass grows with every piece, and beats while something is forming
 	var s := 0.2 + f * 0.85
 	var beat := 0.0
 	if _gestating >= 0.0:
@@ -188,21 +220,33 @@ func _process(delta: float) -> void:
 		_bubble_t = randf_range(2.0, 6.0) * (0.3 if _gestating >= 0.0 else 1.0)
 		Sfx.play_at("bubble", global_position + Vector3(0, 1, 0), -16.0, 0.4, 12.0)
 	# start growing when there is enough
-	if _gestating < 0.0 and not full(r) and biomass() >= need():
+	if _gestating < 0.0 and not full(r) and missing().is_empty():
 		_gestating = 0.0
 		_beat_t = 0.0
 		Game.say("The mass in the vat twitches. Then it starts to beat.", Color("ff7060"))
 	if full(r):
-		_label.text = "%s\n[FULL - E to choose another]\nBIOMASS %.1f kg" % [ROLE_WORDS[r].split(" - ")[0], biomass()]
+		_label.text = "%s\n[FULL - E to choose another]" % role_name(r)
 	elif _gestating >= 0.0:
-		_label.text = "%s\nFORMING... %d%%" % [ROLE_WORDS[r].split(" - ")[0], int(_gestating / GESTATION * 100.0)]
+		_label.text = "%s\nFORMING... %d%%" % [role_name(r), int(_gestating / GESTATION * 100.0)]
 	else:
-		_label.text = "%s\nBIOMASS %.1f / %.1f kg" % [ROLE_WORDS[r].split(" - ")[0], biomass(), need()]
+		_label.text = _checklist()
+
+## "COLLECTOR 4/6" and one line per piece: [x] in the vat, [ ] still needed.
+func _checklist() -> String:
+	var r := recipe()
+	var have: Array = parts().duplicate()
+	var lines: Array = ["%s  %d/6" % [role_name(r), parts().size()]]
+	for p in UpgradeDB.recipe(r):
+		var got: bool = have.has(p)
+		if got:
+			have.erase(p)
+		lines.append("%s %s" % ["[x]" if got else "[ ]", Game.item_name(p)])
+	return "\n".join(lines)
 
 func _birth() -> void:
 	_gestating = -1.0
 	var r := recipe()
-	Game.state["biomass"] = maxf(0.0, biomass() - need())
+	Game.state["vat_parts"] = []
 	if not Game.grow(r):
 		return
 	Sfx.play_at("squelch", global_position + Vector3(0, 1, 0), 4.0, 0.0, 30.0)
@@ -237,16 +281,27 @@ func _next_recipe() -> void:
 		var id: String = ROLES[(i + k) % ROLES.size()]
 		if not full(id):
 			Game.state["vat_recipe"] = id
-			return
+			break
+	# pieces the new recipe can't use float back up out of the vat
+	var keep: Array = []
+	var need: Array = UpgradeDB.recipe(recipe()).duplicate()
+	for p in parts():
+		if need.has(p):
+			need.erase(p)
+			keep.append(p)
+		else:
+			var li := LooseItem.spawn(get_tree().current_scene, p, global_position + Vector3(randf_range(-0.3, 0.3), TOP + 0.4, RADIUS + 0.5))
+			li.linear_velocity = Vector3(randf_range(-1, 1), 3.0, 2.5)
+	Game.state["vat_parts"] = keep
 
 # ---- interactable: E picks what grows next ----
 func interact_prompt(_player) -> String:
 	var r := recipe()
-	var flesh: int = Game.state["inventory"].filter(func(i): return is_flesh(i)).size()
-	var hint := "  drop organs in [G]" if flesh > 0 else "  throw organs in"
 	if _gestating >= 0.0:
 		return "[color=#ff7060]Something is forming in the vat...[/color]"
-	return "[E] Grow next: [color=#ffb0a0]%s[/color]  (%.1f / %.1f kg flesh)%s" % [ROLE_WORDS[r], biomass(), need(), hint]
+	if full(r):
+		return "[E] Grow something else  [color=#807060](no room for more %ss)[/color]" % role_name(r).to_lower()
+	return "[E] Change recipe   Growing: [color=#ffb0a0]%s[/color] %d/6   Still needs: [color=#ffb0a0]%s[/color]" % [ROLE_WORDS[r], parts().size(), _missing_text()]
 
 func interact_hold_time(_player) -> float:
 	return -1.0 if _gestating >= 0.0 else 0.0

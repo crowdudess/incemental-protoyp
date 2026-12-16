@@ -74,14 +74,18 @@ const UPGRADES := [
 	# ---------------- Automation ----------------
 	# Helpers can't be bought. Nobody else is down here: you grow them out of human flesh
 	# in the Biomass Vat (world/biomass_vat.gd). "grown" lines are levelled by the vat, and
-	# "kg" is the biomass the first one costs (each one after costs 30% more).
-	{"id": "collectors", "cat": "auto", "name": "Flesh Collector", "base": 0.0, "growth": 1.0, "max": 12, "grown": true, "kg": 3.0,
+	# "parts" are the 6 pieces you drop into the vat to grow one: organs and rusted parts.
+	{"id": "collectors", "cat": "auto", "name": "Flesh Collector", "base": 0.0, "growth": 1.0, "max": 12, "grown": true,
+		"parts": ["eyeball", "intestine", "stomach", "piston", "piston", "wiring"],
 		"desc": "A crawling heap of stitched flesh on six legs. It digs the junk and carries finds to storage in its ribcage."},
-	{"id": "feeders", "cat": "auto", "name": "Flesh Loader", "base": 0.0, "growth": 1.0, "max": 4, "grown": true, "kg": 4.0,
+	{"id": "feeders", "cat": "auto", "name": "Flesh Loader", "base": 0.0, "growth": 1.0, "max": 4, "grown": true,
+		"parts": ["eyeball", "lung", "liver", "piston", "piston", "servo"],
 		"desc": "A bigger one, with a deeper ribcage. Carries waste from the storage bin to the shredder."},
-	{"id": "sorters", "cat": "auto", "name": "Flesh Sorter", "base": 0.0, "growth": 1.0, "max": 6, "grown": true, "kg": 5.0,
+	{"id": "sorters", "cat": "auto", "name": "Flesh Sorter", "base": 0.0, "growth": 1.0, "max": 6, "grown": true,
+		"parts": ["eyeball", "eyeball", "brain", "servo", "wiring", "wiring"],
 		"desc": "Squats at the sorting table and picks through the waste with long fingers. +5% value each."},
-	{"id": "mechanics", "cat": "auto", "name": "Flesh Mechanic", "base": 0.0, "growth": 1.0, "max": 3, "grown": true, "kg": 6.0,
+	{"id": "mechanics", "cat": "auto", "name": "Flesh Mechanic", "base": 0.0, "growth": 1.0, "max": 3, "grown": true,
+		"parts": ["heart", "kidney", "servo", "servo", "piston", "wiring"],
 		"desc": "Crawls into jammed cutters and dead generators until they run again."},
 	{"id": "workerSpeed", "cat": "auto", "name": "Adrenal Grafts", "base": 500.0, "growth": 1.35, "max": 20,
 		"desc": "Inject your helpers with something that makes them hurry. +10% helper speed."},
@@ -110,9 +114,9 @@ static func total_tiers() -> int:
 static func is_grown(id: String) -> bool:
 	return get_upgrade(id).get("grown", false)
 
-## Biomass (kg of flesh) the vat needs to grow the next helper of this kind.
-static func grow_cost(id: String, level: int) -> float:
-	return float(get_upgrade(id).get("kg", 3.0)) * pow(1.3, level)
+## The 6 pieces (item ids, repeats allowed) the vat needs to grow one helper of this kind.
+static func recipe(id: String) -> Array:
+	return get_upgrade(id).get("parts", [])
 
 static func cost(u: Dictionary, level: int) -> float:
 	return ceil(float(u["base"]) * pow(float(u["growth"]), level))
