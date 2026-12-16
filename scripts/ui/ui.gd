@@ -855,9 +855,9 @@ func _sync_settings() -> void:
 		_hud_panel.visible = Settings.get_v("show_hud")
 		_hint_lbl.visible = Settings.get_v("show_hints")
 		var k := func(a): return Settings.bind_label(a).to_upper()
-		_hint_lbl.text = "%s%s%s%s move  %s sprint  %s use/dig/bag  %s grab/throw  %s suck  %s fire tank  %s inventory  %s flashlight  ESC menu" % [
+		_hint_lbl.text = "%s%s%s%s move  %s sprint  %s use/dig/bag  %s grab/throw  %s suck  %s drop from bag  %s fire tank  %s inventory  %s flashlight  ESC menu" % [
 			k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right"), k.call("sprint"),
-			k.call("interact"), _short(k.call("grab")), _short(k.call("suck")), k.call("shoot"), k.call("inventory"), k.call("flashlight")]
+			k.call("interact"), _short(k.call("grab")), _short(k.call("suck")), k.call("drop"), k.call("shoot"), k.call("inventory"), k.call("flashlight")]
 		_fps_lbl.visible = Settings.get_v("show_fps")
 
 func _short(lbl: String) -> String:

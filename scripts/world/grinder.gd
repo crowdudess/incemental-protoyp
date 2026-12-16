@@ -46,11 +46,17 @@ func _build_mouth() -> void:
 	_mouth.monitorable = false
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(PIT.size.x - 0.1, 3.4, PIT.size.y - 0.1)
+	# only the cutters bite: things fall down the pit under gravity and are caught when
+	# they land on the shafts. A solid bed over the shafts holds them there while the
+	# hopper is full.
+	bs.size = Vector3(PIT.size.x - 0.2, 1.0, PIT.size.y - 0.2)
 	cs.shape = bs
-	cs.position = Vector3(PIT.position.x + PIT.size.x / 2.0, -1.3, PIT.position.y + PIT.size.y / 2.0)
+	cs.position = Vector3(PIT.position.x + PIT.size.x / 2.0, SHAFT_Y + 0.6, PIT.position.y + PIT.size.y / 2.0)
 	_mouth.add_child(cs)
 	add_child(_mouth)
+	var bed := StaticBody3D.new()
+	_add_box_col(bed, Vector3(PIT.size.x - 0.2, 0.2, PIT.size.y - 0.2), Vector3(PIT.position.x + PIT.size.x / 2.0, SHAFT_Y + 0.05, PIT.position.y + PIT.size.y / 2.0))
+	add_child(bed)
 	_mouth.body_entered.connect(_swallow)
 
 func _swallow(body: Node) -> void:
@@ -62,12 +68,19 @@ func _swallow(body: Node) -> void:
 			_reject_t = 2.0
 			Game.say("The grinder spits out the %s. Keep it." % Game.item_name(id), Color("c0a060"))
 			Sfx.play_at("deny", global_position, -6.0)
-		body.global_position = to_global(Vector3(randf_range(-1, 1), 0.8, PIT.end.y + 0.6))
-		body.linear_velocity = Vector3(randf_range(-1, 1), 3.0, 3.0)
+		# the shafts kick it back up and out over the front lip
+		body.linear_velocity = Vector3(randf_range(-0.8, 0.8), 8.5, 2.6)
+		body.angular_velocity = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 8.0
+		Sfx.play_at("clank", body.global_position, -4.0, 0.2)
 		return
-	if add_items([id], body.global_position) > 0:
+	if add_items([id], body.global_position, body.global_basis) > 0:
+		_burst(body.global_position, _bits_color(id), 10, 0.6)
+		Sfx.play_at("crunch", body.global_position, -6.0, 0.3)
 		body.remove_from_group("loose_items")
 		body.queue_free()
+	else:
+		# hopper full: it sits rattling on the cutters until there is room
+		body.linear_velocity += Vector3(randf_range(-0.4, 0.4), 1.2, randf_range(-0.4, 0.4))
 
 func _check_mouth(delta: float) -> void:
 	_reject_t -= delta
@@ -381,7 +394,7 @@ func space_left() -> int:
 	return maxi(0, int(Game.stats["input_cap"]) - queue.size())
 
 ## Accept items into the hopper; returns how many were accepted.
-func add_items(ids: Array, from := Vector3.INF) -> int:
+func add_items(ids: Array, from := Vector3.INF, basis := Basis()) -> int:
 	var n := mini(ids.size(), space_left())
 	for i in n:
 		var id: String = ids[i]
@@ -391,7 +404,11 @@ func add_items(ids: Array, from := Vector3.INF) -> int:
 		var target := Vector3(randf_range(-1.2, 1.2), SHAFT_Y + 0.45 + min(_hopper_nodes.size(), 16) * 0.05, PIT.position.y + PIT.size.y / 2.0 + randf_range(-0.9, 0.9))
 		var start := to_local(from) if from != Vector3.INF else _chute_top + Vector3(0, 0.5, 0.5)
 		m.position = start
-		m.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		if from != Vector3.INF:
+			# keep the caught item exactly as it landed, then it is pulled into the teeth
+			m.basis = global_basis.inverse() * basis * m.basis
+		else:
+			m.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 		var tw := create_tween()
 		tw.tween_property(m, "position", target, 0.35 + i * 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		_hopper_nodes.append(m)
@@ -412,7 +429,8 @@ func _process(delta: float) -> void:
 			var id: String = queue.pop_front()
 			var node: Node3D = _hopper_nodes.pop_front() if not _hopper_nodes.is_empty() else null
 			var w := float(ItemDB.ITEMS[id]["weight"])
-			var dur := (0.9 + w * 0.35) / maxf(0.05, Game.stats["grind_speed"])
+			# big heavy things take longer to chew through
+			var dur := (0.9 + pow(w, 0.75) * 0.35) / maxf(0.05, Game.stats["grind_speed"])
 			slots.append({"id": id, "t": 0.0, "dur": dur, "node": node})
 			if node and dur > 0.3:
 				var tw := create_tween()
@@ -428,6 +446,10 @@ func _process(delta: float) -> void:
 			node.scale = Vector3.ONE * lerpf(1.0, 0.1, f) * (1.0 + sin(_time * 50.0) * 0.08)
 			node.position.y = lerpf(SHAFT_Y + 0.35, SHAFT_Y - 0.2, f)
 			node.rotation.x += delta * 12.0
+			s["bits_t"] = float(s.get("bits_t", 0.0)) - delta
+			if on and s["bits_t"] <= 0.0:
+				s["bits_t"] = 0.25
+				_burst(node.global_position + Vector3(0, 0.2, 0), _bits_color(s["id"]), 6, 0.35)
 		if s["t"] >= s["dur"]:
 			done.append(s)
 	for s in done:
@@ -465,6 +487,7 @@ func _finish(s: Dictionary) -> void:
 	var id: String = s["id"]
 	var node = s["node"]
 	if node and is_instance_valid(node):
+		_burst(node.global_position, _bits_color(id), 18, 0.8)
 		node.queue_free()
 	var value := Game.item_value(id)
 	Game.add_money(value)
@@ -477,6 +500,39 @@ func _finish(s: Dictionary) -> void:
 	# small chance of a jam on every processed item
 	if randf() < 0.0035 * Game.stats["jam_mult"] * Game.stats["incident_mult"]:
 		jam()
+
+## Organs and blood spray red, everything else spits shreds of its own colour.
+func _bits_color(id: String) -> Color:
+	var d: Dictionary = ItemDB.ITEMS[id]
+	if d["cat"] in ["Organs", "Biological"]:
+		return Color("7a0c0a")
+	return d.get("color", Color("808080"))
+
+## A one-shot spray of shredded bits flying up out of the cutters.
+func _burst(at: Vector3, color: Color, amount: int, power: float) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = amount
+	p.lifetime = 0.9
+	p.explosiveness = 0.9
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 35.0
+	p.initial_velocity_min = 2.0 * power
+	p.initial_velocity_max = 5.0 * power
+	p.gravity = Vector3(0, -12, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.05, 0.03, 0.05)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.5
+	bm.material = mat
+	p.mesh = bm
+	add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
 
 func _popup(text: String, color: Color) -> void:
 	var l := MF.label(text, 72, color, 10)
@@ -506,19 +562,19 @@ func unjam() -> void:
 	Game.say("Grinder running again.", Color("a0d080"))
 
 # ---- hopper interaction (the grinder root is the hopper target) ----
+## Nothing to click: throw things in (LMB), drop them in from your bag (G) or fire them
+## in with the Suction Pack (Q). Gravity does the rest.
 func interact_prompt(_player) -> String:
-	var inv: int = Game.state["inventory"].filter(func(i): return Game.grindable(i)).size()
 	var cap: int = Game.stats["input_cap"]
-	var status := "[color=#807060](hopper %d/%d)[/color]" % [queue.size(), cap]
-	if inv == 0:
-		return "Grinder intake %s - carry waste here to process it" % status
+	var status := "[color=#807060](shredding %d/%d)[/color]" % [queue.size(), cap]
 	if space_left() == 0:
-		return "[color=#c06040]Hopper full[/color] %s" % status
-	return "[E] Dump %d item(s) into the grinder %s" % [inv, status]
+		return "[color=#c06040]Cutters full[/color] %s" % status
+	return "Shredder pit %s - throw waste in, or stand at the edge and drop it from your bag [G]" % status
 
 func interact_hold_time(_player) -> float:
-	return 0.0 if Game.state["inventory"].filter(func(i): return Game.grindable(i)).size() > 0 else -1.0
+	return -1.0
 
+## Old click-to-dump, kept for tests and tools: puts the bag's grindable items straight in.
 func interact(player) -> void:
 	var items: Array = Game.state["inventory"].filter(func(i): return Game.grindable(i))
 	var kept: Array = Game.state["inventory"].filter(func(i): return not Game.grindable(i))

@@ -108,7 +108,7 @@ func _setup_input() -> void:
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "interact": [KEY_E],
-		"inventory": [KEY_TAB, KEY_I], "flashlight": [KEY_F], "pause": [KEY_ESCAPE, KEY_P],
+		"inventory": [KEY_TAB, KEY_I], "flashlight": [KEY_F], "pause": [KEY_ESCAPE, KEY_P], "drop": [KEY_G],
 	}
 	for action in binds:
 		if InputMap.has_action(action):

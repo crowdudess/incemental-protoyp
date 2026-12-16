@@ -182,9 +182,21 @@ func run() -> void:
 
 	print("== grinding")
 	var g: Grinder = main.grinder
-	player.global_position = Vector3(0, 0.2, 5)
-	g.interact(player)
-	check(Game.state["inventory"].filter(func(i): return Game.grindable(i)).is_empty() or g.space_left() == 0, "grindable items dumped into hopper (serums kept)")
+	check(g.interact_hold_time(player) < 0.0, "the grinder has no click-to-dump: things must fall in")
+	# stand at the edge of the pit and drop the bag into it with G
+	player.global_position = Vector3(0, 0.2, 3.4)
+	player.rotation.y = 0.0
+	player._pitch = -0.5
+	player.head.rotation.x = -0.5
+	await get_tree().physics_frame
+	var to_drop: int = Game.state["inventory"].size()
+	for t in to_drop:
+		player.drop_from_bag()
+		await frames(4)
+	check(Game.state["inventory"].is_empty(), "G dropped %d items out of the bag" % to_drop)
+	await frames(2)
+	await secs(1.5)
+	check(g.queue.size() + g.slots.size() > 0 or Game.state["processed"] > 0, "dropped items fell into the pit and reached the cutters")
 	await secs(12.0)
 	check(Game.state["money"] > 0.0, "grinder produced money: %s" % Game.money_str(Game.state["money"]))
 	check(Game.state["processed"] > 0, "processed %d items" % Game.state["processed"])
@@ -219,10 +231,40 @@ func run() -> void:
 	await frames(4)
 	check(player.global_position.y > -0.5, "falling into the shredder pit throws you back out")
 	await frames(10)
+	print("== weight")
+	var W := func(id): return float(ItemDB.ITEMS[id]["weight"])
+	check(W.call("bodybag") > W.call("organcooler") and W.call("organcooler") > W.call("sharpsbin") and W.call("brain") > W.call("kidney") and W.call("kidney") > W.call("syringe"), "bigger things weigh more")
+	player.global_position = Vector3(0, 0.2, 14)
+	await frames(2)
+	var corpse := LooseItem.spawn(main, "bodybag", player.global_position + Vector3(0, 0.4, -1.8))
+	await frames(10)
+	check(corpse.too_heavy() and corpse.interact_prompt(player).contains("Drag"), "a %.0f kg body bag is too heavy to lift by hand" % corpse.weight())
+	player.grab(corpse)
+	await frames(2)
+	check(player.held_speed_factor() < 0.5 and corpse.gravity_scale > 0.5, "dragging a body bag slows you down and it stays on the ground")
+	player.throw_held()
+	check(player.held() == null and not corpse.has_meta("thrown"), "you can't throw what you can't lift: it just drops")
+	Game.state["upgrades"]["lift"] = 9
+	Game.recompute_stats()
+	check(not corpse.too_heavy(), "a Lifting Harness lets you lift it (%d kg)" % int(Game.stats["lift_max"]))
+	Game.state["upgrades"]["lift"] = 0
+	Game.recompute_stats()
+	corpse.queue_free()
+	var light := LooseItem.spawn(main, "kidney", player.camera.global_position - player.camera.global_transform.basis.z * 1.2)
+	await frames(3)
+	player.grab(light)
+	await frames(3)
+	check(player.held_speed_factor() > 0.95, "a kidney barely slows you down")
+	player._charging = true
+	player._charge_t = 2.0
+	check(is_equal_approx(player.throw_charge(), 1.0), "holding LMB winds up a full-power throw")
+	player.release_held(Vector3.ZERO)
+	light.queue_free()
 	print("== suction pack")
 	Game.state["upgrades"]["magnet"] = 4
 	Game.recompute_stats()
 	Game.state["inventory"] = []
+	var big := LooseItem.spawn(main, "monitor", player.camera.global_position - player.camera.global_transform.basis.z * 1.6 + Vector3(0.6, -0.3, 0))
 	var bits: Array = []
 	for t in 4:
 		bits.append(LooseItem.spawn(main, "gauze", player.camera.global_position - player.camera.global_transform.basis.z * (2.0 + t * 0.6) + Vector3(0, -0.2, 0)))
@@ -231,6 +273,9 @@ func run() -> void:
 		await get_tree().process_frame
 	Input.action_release("suck")
 	check(Game.state["inventory"].size() >= 3, "suction pulled %d items into the tank" % Game.state["inventory"].size())
+	check(not Game.state["inventory"].has("monitor"), "suction can't lift a 14 kg monitor")
+	if is_instance_valid(big):
+		big.queue_free()
 	player.rotation.y = 0.0
 	var n0: int = Game.state["inventory"].size()
 	player.fire_from_tank()
@@ -264,7 +309,7 @@ func run() -> void:
 	var m0: float = Game.state["money"]
 	await secs(20.0)
 	check(Game.state["money"] > m0, "automation earns money (+%s)" % Game.money_str(Game.state["money"] - m0))
-	check(Game.state["storage"].size() < 30 or g.queue.size() > 0, "conveyor/loaders move storage to grinder")
+	check(Game.state["storage"].size() < 30 or g.queue.size() + g.slots.size() > 0, "conveyor/loaders move storage to grinder (storage %d, queue %d, slots %d, power %s, jammed %s, auto %s)" % [Game.state["storage"].size(), g.queue.size(), g.slots.size(), Game.power_on, g.jammed, Game.stats["auto_feed"]])
 
 	print("== events")
 	for e in main.events.EVENTS:

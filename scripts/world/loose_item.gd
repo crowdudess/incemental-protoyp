@@ -26,11 +26,16 @@ func _ready() -> void:
 	angular_damp = 1.5
 	var m := MF.item_mesh(item_id)
 	add_child(m)
+	# collision follows the mesh, so big things are big to bump into and stack on
+	var ab := _mesh_aabb(m)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.3, 0.16, 0.24) * m.scale.x
+	bs.size = (ab.size * 0.9).max(Vector3(0.06, 0.05, 0.06))
 	cs.shape = bs
+	cs.position = ab.get_center()
 	add_child(cs)
+	if mass > 8.0:
+		linear_damp = 0.8
 	var pm := PhysicsMaterial.new()
 	pm.bounce = 0.15
 	pm.friction = 0.9
@@ -44,16 +49,51 @@ func _physics_process(delta: float) -> void:
 		global_position.y = 2.0
 		linear_velocity = Vector3.ZERO
 
+## Bounding box of an item mesh in the item's own space (scale included).
+static func _mesh_aabb(root: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var stack: Array = [[root, root.transform]]
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var n: Node = e[0]
+		var t: Transform3D = e[1]
+		if n is MeshInstance3D and n.mesh:
+			var a: AABB = t * n.mesh.get_aabb()
+			out = a if first else out.merge(a)
+			first = false
+		for c in n.get_children():
+			if c is Node3D:
+				stack.append([c, t * c.transform])
+	return out if not first else AABB(Vector3(-0.15, -0.08, -0.12), Vector3(0.3, 0.16, 0.24))
+
+func weight() -> float:
+	return float(ItemDB.ITEMS[item_id]["weight"])
+
+## Too heavy to lift: you can still grab it and drag it along the ground.
+func too_heavy() -> bool:
+	return weight() > float(Game.stats.get("lift_max", 12.0)) + 0.001
+
+func _weight_tag() -> String:
+	var w := weight()
+	var lift := float(Game.stats.get("lift_max", 12.0))
+	if w > lift:
+		return "[color=#c06040]%.1f kg - too heavy to lift (max %d kg), drag it[/color]" % [w, int(lift)]
+	if w > lift * 0.6:
+		return "[color=#c0a060]%.1f kg - heavy[/color]" % w
+	return "%.1f kg" % w
+
 func is_locked() -> bool:
 	return ItemDB.ITEMS[item_id].has("locked")
 
 func interact_prompt(_player) -> String:
 	var d: Dictionary = ItemDB.ITEMS[item_id]
+	var grab := "[LMB] Drag" if too_heavy() else "[LMB] Grab"
 	if is_locked():
-		return "[Hold E] %s the [color=%s]%s[/color]  [LMB] Grab" % [d["locked"].get("verb", "Open"), ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id)]
+		return "[Hold E] %s the [color=%s]%s[/color]  %s  %s" % [d["locked"].get("verb", "Open"), ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), grab, _weight_tag()]
 	if not Game.can_carry(item_id):
-		return "[LMB] Grab  [color=#c06040](bag full)[/color]  %s  %.1f kg" % [Game.item_name(item_id), d["weight"]]
-	return "[LMB] Grab  [E] Bag  [color=%s]%s[/color]  %.1f kg" % [ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), d["weight"]]
+		return "%s  [color=#c06040](too heavy for your bag)[/color]  %s  %s" % [grab, Game.item_name(item_id), _weight_tag()]
+	return "%s  [E] Bag  [color=%s]%s[/color]  %s" % [grab, ItemDB.rarity_color(item_id).to_html(false), Game.item_name(item_id), _weight_tag()]
 
 func interact_hold_time(_player) -> float:
 	if is_locked():

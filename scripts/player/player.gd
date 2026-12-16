@@ -40,6 +40,9 @@ var _ray_hit_point := Vector3.ZERO
 var _block := 0.0
 var _held: LooseItem = null      # item carried in your hands (Lost-Bitcoin style)
 var _grab_used := false
+var _charging := false
+var _charge_t := 0.0
+var _drop_t := 0.0
 var _suck_t := 0.0
 var _shoot_t := 0.0
 var _suck_snd := 0.0
@@ -218,6 +221,7 @@ func _physics_process(delta: float) -> void:
 	var speed = (SPRINT if sprinting else WALK) * Game.stats["move_speed"] * (1.0 - weight_f * 0.3)
 	if _holding:
 		speed *= 0.2
+	speed *= held_speed_factor()
 	var accel := 10.0 if is_on_floor() else 3.0
 	velocity.x = lerpf(velocity.x, dir.x * speed, accel * delta)
 	velocity.z = lerpf(velocity.z, dir.z * speed, accel * delta)
@@ -272,8 +276,10 @@ func _process(delta: float) -> void:
 		return
 	_update_target()
 	_handle_grab()
-	_update_interaction(delta)
+	if held() == null:
+		_update_interaction(delta)
 	_suction(delta)
+	_drop_input(delta)
 
 # ---------------- interaction ----------------
 func _update_target() -> void:
@@ -349,10 +355,25 @@ func _handle_grab() -> void:
 	_grab_used = false
 	var h := held()
 	if h:
-		ui.set_prompt("[LMB] Throw  [E] Bag it  [RMB] Drop   [color=%s]%s[/color]" % [ItemDB.rarity_color(h.item_id).to_html(false), Game.item_name(h.item_id)])
+		var heavy := h.too_heavy()
+		var tag := h._weight_tag()
+		if heavy:
+			ui.set_prompt("Dragging  [LMB/RMB] Let go   [color=%s]%s[/color]  %s" % [ItemDB.rarity_color(h.item_id).to_html(false), Game.item_name(h.item_id), tag])
+		else:
+			ui.set_prompt("[Hold LMB] Throw harder  [E] Bag it  [RMB] Drop   [color=%s]%s[/color]  %s" % [ItemDB.rarity_color(h.item_id).to_html(false), Game.item_name(h.item_id), tag])
 		if Input.is_action_just_pressed("grab"):
-			throw_held()
 			_grab_used = true
+			if heavy:
+				release_held(Vector3.ZERO)
+			else:
+				_charging = true
+				_charge_t = 0.0
+		elif _charging:
+			_grab_used = true
+			_charge_t += get_process_delta_time()
+			ui.set_hold(throw_charge())
+			if not Input.is_action_pressed("grab"):
+				throw_held(throw_charge())
 		elif Input.is_action_just_pressed("suck"):
 			release_held(Vector3.ZERO)
 			_grab_used = true
@@ -362,36 +383,73 @@ func _handle_grab() -> void:
 			pick_up(li)
 			_block = 0.1
 		return
+	_charging = false
 	if Input.is_action_just_pressed("grab") and _target is LooseItem:
 		grab(_target)
 		_grab_used = true
 
+## 0.35 for a tap, up to 1.0 after holding the button for 0.8 s.
+func throw_charge() -> float:
+	return clampf(0.35 + _charge_t / 0.8 * 0.65, 0.35, 1.0)
+
 func grab(li: LooseItem) -> void:
 	_cancel_hold()
 	_held = li
+	_charging = false
 	li.set_meta("held", true)
-	li.gravity_scale = 0.0
-	li.angular_damp = 6.0
-	Sfx.play("pickup", -8.0, 0.2)
+	if li.too_heavy():
+		Sfx.play("creak", -10.0, 0.2)
+		Game.say("The %s is too heavy to lift (%.0f kg). You drag it. A Lifting Harness would help." % [Game.item_name(li.item_id), li.weight()], Color("c0a060"))
+	else:
+		li.gravity_scale = 0.0
+		li.angular_damp = 6.0
+		Sfx.play("pickup", -8.0, 0.2)
 	_play("reach")
+
+## How much the thing in your hands slows you down (1 = not at all).
+func held_speed_factor() -> float:
+	var h := held()
+	if h == null:
+		return 1.0
+	if h.too_heavy():
+		return 0.4
+	return 1.0 - 0.45 * clampf(h.weight() / float(Game.stats.get("lift_max", 12.0)), 0.0, 1.0)
 
 func _carry_held(delta: float) -> void:
 	var h := held()
 	if h == null:
 		_held = null
 		return
-	var target := camera.global_position - camera.global_transform.basis.z * HOLD_DIST + Vector3(0, -0.25, 0)
+	var fwd := -camera.global_transform.basis.z
+	if h.too_heavy():
+		# dragging: pull it along the ground behind your hand, gravity still on
+		var flat := Vector3(fwd.x, 0, fwd.z).normalized()
+		var target := global_position + flat * 1.6
+		var off := target - h.global_position
+		off.y = 0.0
+		if off.length() > 4.0:
+			release_held(Vector3.ZERO)
+			return
+		var pull := off * 3.0
+		h.linear_velocity = Vector3(pull.x, h.linear_velocity.y + maxf(0.0, (global_position.y - h.global_position.y)) * delta * 4.0, pull.z)
+		return
+	var target := camera.global_position + fwd * HOLD_DIST + Vector3(0, -0.25, 0)
 	var off := target - h.global_position
 	if off.length() > 3.5:
 		release_held(Vector3.ZERO)
 		return
-	var stiff := 14.0 / (1.0 + h.mass * 0.15)
-	h.linear_velocity = off * stiff
+	# heavy things lag behind and sag in your hands
+	var load := clampf(h.weight() / float(Game.stats.get("lift_max", 12.0)), 0.0, 1.0)
+	var stiff := 14.0 * (1.0 - load * 0.7)
+	h.linear_velocity = off * stiff + Vector3(0, -load * 0.6, 0)
 	h.angular_velocity = h.angular_velocity.lerp(Vector3.ZERO, minf(1.0, delta * 5.0))
 
 func release_held(vel: Vector3) -> void:
 	var h := held()
 	_held = null
+	_charging = false
+	if ui:
+		ui.set_hold(-1.0)
 	if h == null:
 		return
 	h.remove_meta("held")
@@ -399,17 +457,47 @@ func release_held(vel: Vector3) -> void:
 	h.angular_damp = 1.5
 	h.linear_velocity = vel
 
-func throw_held() -> void:
+## Throw what you hold. charge 0.35 (tap) .. 1.0 (full wind-up). Light things fly far,
+## heavy things barely leave your hands; the Lifting Harness throws harder.
+func throw_held(charge := 1.0) -> void:
 	var h := held()
 	if h == null:
 		return
+	if h.too_heavy():
+		release_held(Vector3.ZERO)
+		return
 	var fwd := -camera.global_transform.basis.z
-	var speed := 11.0 / sqrt(maxf(0.6, h.mass))
-	release_held(fwd * speed + Vector3(0, 1.8, 0) + velocity * 0.5)
+	var lift := float(Game.stats.get("lift_max", 12.0))
+	var strength := clampf(sqrt(lift * 0.15 / maxf(0.1, h.weight())), 0.3, 1.2)
+	var speed := lerpf(4.0, 13.0, charge) * strength
+	release_held(fwd * speed + Vector3(0, 1.0 + charge, 0) + velocity * 0.5)
 	h.apply_torque_impulse(Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 0.2 * h.mass)
 	h.set_meta("thrown", true)
 	play_throw()
 	Sfx.play("clank", -12.0, 0.3)
+
+## Drop one thing out of your bag in front of you (G). Hold to keep dropping: stand at the
+## shredder pit and empty your bag into it.
+func drop_from_bag() -> bool:
+	var inv: Array = Game.state["inventory"]
+	if inv.is_empty():
+		return false
+	var id: String = inv.pop_back()
+	Game.inventory_changed.emit()
+	var fwd := -camera.global_transform.basis.z
+	var li := LooseItem.spawn(get_tree().current_scene, id, camera.global_position + fwd * 0.8 + Vector3(0, -0.35, 0))
+	li.linear_velocity = fwd * 2.5 + Vector3(0, 0.5, 0) + velocity
+	li.set_meta("thrown", true)
+	Sfx.play("rustle", -10.0, 0.3)
+	return true
+
+func _drop_input(delta: float) -> void:
+	_drop_t -= delta
+	if Input.is_action_pressed("drop") and _drop_t <= 0.0:
+		_drop_t = 0.0 if Input.is_action_just_pressed("drop") else 0.18
+		if drop_from_bag():
+			_drop_t = 0.18
+			play_throw()
 
 # ---------------- suction pack: suck items into the tank, fire them out ----------------
 func _suction(delta: float) -> void:
@@ -435,7 +523,7 @@ func _suction(delta: float) -> void:
 		var d := to.length()
 		if d > r or to.normalized().dot(fwd) < 0.8:
 			continue
-		if not Game.can_carry(li.item_id):
+		if not Game.can_carry(li.item_id) or li.weight() > float(Game.stats.get("suck_max", 3.0)):
 			continue
 		if d < 0.9:
 			pick_up(li, true)
@@ -464,7 +552,7 @@ func pick_up(li: LooseItem, quiet := false) -> void:
 	var id := li.item_id
 	if not Game.add_to_inventory(id):
 		Sfx.play("deny", -8.0, 0.0)
-		Game.say("Too heavy. Upgrade your gear or empty your bag.", Color("c06040"))
+		Game.say("No room in your bag for the %s (%.1f kg, bag %.1f / %.1f kg). Carry it by hand, or drop things with G." % [Game.item_name(id), float(ItemDB.ITEMS[id]["weight"]), Game.inv_weight(), float(Game.stats["carry_cap"])], Color("c06040"))
 		return
 	li.remove_from_group("loose_items")
 	li.queue_free()

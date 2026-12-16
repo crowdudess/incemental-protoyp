@@ -22,6 +22,10 @@ func _ready() -> void:
 	main.ui._start_game()
 	await _wait(1.0)
 	var p: Player = main.player
+	if args.size() > 1 and args[1] == "pit":
+		await _pit_shots(out)
+		get_tree().quit()
+		return
 	if args.size() > 1 and args[1] == "menu":
 		await _menu_shots(out)
 		get_tree().quit()
@@ -102,6 +106,22 @@ func _ready() -> void:
 
 func _wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
+
+## Waste dropped into the shredder pit: falling, then being chewed up.
+func _pit_shots(out: String) -> void:
+	var p: Player = main.player
+	p.global_position = Vector3(1.2, 0.2, 4.2)
+	p.rotation.y = 0.25
+	p._pitch = -0.85
+	p.head.rotation.x = -0.85
+	var ids := ["intestine", "liver", "gauze", "brain", "meds", "heart", "lung", "tubing", "stomach", "pillbottle"]
+	for i in ids.size():
+		LooseItem.spawn(main, ids[i], Vector3(randf_range(-1.2, 1.2), 1.2 + i * 0.25, randf_range(-0.6, 1.6)))
+	for i in 20:
+		await get_tree().physics_frame
+	await _shot(out + "/02b_falling.png", Vector3.ZERO, 0.0, 0.0, false)
+	await _wait(1.2)
+	await _shot(out + "/02c_shredding.png", Vector3.ZERO, 0.0, 0.0, false)
 
 ## The pause menu: the Graphics and Controls tabs.
 func _menu_shots(out: String) -> void:

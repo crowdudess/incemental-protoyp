@@ -21,7 +21,8 @@ dig 6 m below the original surface and you break into the **sealed biohazard lay
 
 | | |
 | --- | --- |
-| ![Spawn](docs/01_spawn_grinder.png) | ![Object floor](docs/03_pile.png) |
+| ![Spawn](docs/01_spawn_grinder.png) | ![Waste falling into the shredder pit](docs/02b_shredding.png) |
+| ![Object floor](docs/03_pile.png) | |
 | ![Mountain of objects](docs/03f_mountain.png) | ![Grabbing a heart](docs/03g_grab.png) |
 | ![Landfill](docs/03b_landfill.png) | ![Test subject](docs/03c_test_subject.png) |
 | ![Chute](docs/03d_chute.png) | ![Platform](docs/03e_platform.png) |
@@ -53,8 +54,9 @@ runtime, so the repo is pure code.
 | Shift | Sprint (uses stamina) |
 | Mouse | Look |
 | **E** | Use things. **Hold** on the junk floor to dig, also clears jams and restarts generators. E on an item puts it in your bag |
-| **Left click** | **Grab** a loose item in your hands, click again to **throw** it (throw organs and waste straight into the grinder's mouth) |
-| **Right click** | With the **Suction Pack**: suck loose items into your tank. While holding an item: drop it |
+| **Left click** | **Grab** a loose item in your hands. Click again to **throw** it; **hold** to wind up a harder throw. Things too heavy to lift are **dragged** instead |
+| **Right click** | While holding an item: **drop** it. With the **Suction Pack**: suck loose items into your tank |
+| **G** | **Drop from your bag**, one item at a time (hold to keep dropping). Stand at the pit's edge to empty your bag into the shredder |
 | **Q** | Suction Pack: fire items out of the tank, one after another (aim at the grinder) |
 | Tab / I | Inventory (inspect or drop items) |
 | F | Flashlight |
@@ -89,11 +91,14 @@ them. **Reset to defaults** puts everything back.
 ## The loop
 
 1. **Search** a garbage pile (hold E). Finds pop out as physical objects.
-2. **Pick them up.** Each item has a weight, and your carrying capacity is limited.
-3. **Carry** them to the grinder and throw them into its pit, or press E at the pit to dump
-   your bag.
+2. **Pick them up.** Every item has a weight that follows its size, so you can't take
+   everything: your bag has a weight limit, and anything heavier than you can lift has to
+   be dragged.
+3. **Get them into the shredder pit.** There's nothing to click: throw them in, drop them
+   from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
+   cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 31 upgrade lines with **489 tiers** in total,
+5. **Upgrade** at the physical terminal. There are 32 upgrade lines with **514 tiers** in total,
    across Scavenging, Processing, Infrastructure and Automation.
 6. **Automate** with conveyors, sorters, intake chutes and hired workers.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
@@ -150,9 +155,23 @@ them. **Reset to defaults** puts everything back.
   and you sink with it. **The deeper you dig below the original surface, the rarer the
   finds.** Organ-looking objects give organs. New loads crash down the chute onto the mound.
   See `world/junk_field.gd`.
+- **Weight follows size.** Each item's weight is its size × its material. Soft waste is
+  light, organs are about as dense as water, and metal and glass equipment is heaviest. A
+  syringe is 0.1 kg, a kidney 0.25 kg, a brain 2.7 kg, an X-ray monitor 14 kg, a cryogenic
+  dewar 33 kg and a full body bag 45 kg. Weight matters everywhere:
+  - **Bag**: limited by Collection Gear and Back Conditioning.
+  - **Hands**: you can lift up to 12 kg, plus 4 kg per level of the **Lifting Harness**
+    upgrade. Anything heavier can only be dragged along the ground, and can't be thrown.
+  - **Speed**: heavy things in your hands slow you down; dragging slows you a lot.
+  - **Throwing**: light things fly far, heavy things barely leave your hands.
+  - **Suction Pack**: pulls only up to 3 kg, plus 1.5 kg per level.
+  - **Grinder**: big things take longer to shred.
 - **Items are physical, Lost Bitcoin-style**: grab them, carry them in your hands, throw them
-  into the grinder's mouth, or vacuum them up with the Suction Pack and fire them in. The
-  grinder spits back anything it shouldn't eat (untested serums, the cure).
+  into the shredder pit, or vacuum them up with the Suction Pack and fire them in. Nothing is
+  clicked into the grinder. Items fall down the pit, land on the cutter shafts and get
+  pulled into the teeth in a spray of shreds (blood for organs). When the cutters are full,
+  new items rattle on top until there's room. The shafts kick back anything that shouldn't
+  be ground (untested serums, the cure).
 - **The grinder is an industrial shredder sunk into the platform**: a 4×4 m pit in the deck
   with sloped steel hopper walls, and four counter-rotating shafts of hooked cutter discs
   turning 2.4 m down over a hot, glowing cutting chamber. A gantry with the sign, beacon and
@@ -257,7 +276,10 @@ godot --headless --path . res://tests/smoke_test.tscn
 The smoke test drives the real game:
 
 - search, pick up, weight limits and grinding
-- buying all 489 upgrade tiers
+- weight: bigger things are heavier, body bags must be dragged until you have a Lifting
+  Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
+- dropping your bag into the pit with G; the grinder has no click-to-dump
+- buying all 514 upgrade tiers
 - automation earning money
 - every random event, with mechanics recovering from them
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer

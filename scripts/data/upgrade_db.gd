@@ -24,7 +24,9 @@ const UPGRADES := [
 	{"id": "gear", "cat": "scav", "name": "Collection Gear", "base": 60.0, "growth": 6.5, "max": 5,
 		"desc": "Better ways to haul garbage. Each tier is visible in your hands."},
 	{"id": "carry", "cat": "scav", "name": "Back Conditioning", "base": 25.0, "growth": 1.32, "max": 30,
-		"desc": "Lift with the legs. +1.5 kg carrying capacity per level."},
+		"desc": "Lift with the legs. +1.5 kg bag capacity per level."},
+	{"id": "lift", "cat": "scav", "name": "Lifting Harness", "base": 35.0, "growth": 1.36, "max": 25,
+		"desc": "A back brace, then a powered exo-frame. +4 kg you can lift and throw by hand per level. Anything heavier you can only drag."},
 	{"id": "searchSpeed", "cat": "scav", "name": "Reinforced Gloves", "base": 20.0, "growth": 1.28, "max": 25,
 		"desc": "Dig faster without slicing your palms open. +15% search speed."},
 	{"id": "extraFind", "cat": "scav", "name": "Rake & Sifter", "base": 45.0, "growth": 1.35, "max": 20,
@@ -109,15 +111,20 @@ static func blade_mult(l: int) -> float:
 static func _pct(v: float) -> String:
 	return "%d%%" % roundi(v * 100.0)
 
+## Heaviest thing you can lift (and throw) by hand, in kg.
+static func lift_max(l: int) -> float:
+	return 12.0 + l * 4.0
+
 ## Human-readable effect of an upgrade at a level.
 static func effect_text(id: String, l: int) -> String:
 	match id:
 		"gear": return "%s (+%d kg)" % [GEAR[l]["name"], int(GEAR[l]["cap"])]
 		"carry": return "+%.1f kg" % (l * 1.5)
+		"lift": return "lift %d kg by hand" % int(lift_max(l))
 		"searchSpeed": return "+%s search speed" % _pct(l * 0.15)
 		"extraFind": return "%s extra-item chance" % _pct(l * 0.12)
 		"luck": return "+%s rare chance" % _pct(l * 0.10)
-		"magnet": return ("%.1f m suction, hold RMB / fire with Q" % ((1.0 + l * 0.5) * 2.5)) if l > 0 else "none"
+		"magnet": return ("%.1f m suction, up to %.1f kg, hold RMB / fire with Q" % [(1.0 + l * 0.5) * 2.5, 3.0 + l * 1.5]) if l > 0 else "none"
 		"boots": return "+%s move speed" % _pct(l * 0.05)
 		"regen": return "+%s refill rate" % _pct(l * 0.2)
 		"grindSpeed": return "+%s speed" % _pct(l * 0.12)
@@ -163,6 +170,8 @@ static func compute_stats(levels: Dictionary, prestige: Dictionary) -> Dictionar
 		"extra_find": L.call("extraFind") * 0.12,
 		"luck": 1.0 + L.call("luck") * 0.10,
 		"magnet": (1.0 + L.call("magnet") * 0.5) if L.call("magnet") > 0 else 0.0,
+		"lift_max": lift_max(L.call("lift")),
+		"suck_max": 3.0 + L.call("magnet") * 1.5,
 		"move_speed": (1.0 + L.call("boots") * 0.05) * (0.9 if gear >= 3 else 1.0),
 		"regen": 1.0 + L.call("regen") * 0.2,
 		"grind_speed": (1.0 + L.call("grindSpeed") * 0.12 + L.call("machinery") * 0.05) * ratio,

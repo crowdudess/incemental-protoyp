@@ -31,7 +31,7 @@ const DEFAULTS := {
 const REBINDABLE := [
 	["move_forward", "Move forward"], ["move_back", "Move back"], ["move_left", "Strafe left"],
 	["move_right", "Strafe right"], ["jump", "Jump"], ["sprint", "Sprint"], ["interact", "Use / dig / bag"],
-	["grab", "Grab / throw"], ["suck", "Suction / drop"], ["shoot", "Fire tank"],
+	["grab", "Grab / throw (hold to throw harder)"], ["suck", "Suction / drop held item"], ["drop", "Drop from bag"], ["shoot", "Fire tank"],
 	["inventory", "Inventory"], ["flashlight", "Flashlight"],
 ]
 
