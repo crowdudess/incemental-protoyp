@@ -63,24 +63,17 @@ const UPGRADES := [
 		"desc": "Restore a floodlight. +3% search speed each, and you can see what you touch."},
 	{"id": "storage", "cat": "infra", "name": "Storage Facilities", "base": 90.0, "growth": 1.35, "max": 30,
 		"desc": "+15 storage bin capacity."},
-	{"id": "security", "cat": "infra", "name": "Security Systems", "base": 800.0, "growth": 1.5, "max": 10,
-		"desc": "Cameras and patrols. -8% chance of breakdowns and outages."},
 	{"id": "machinery", "cat": "infra", "name": "Machinery Overhaul", "base": 900.0, "growth": 1.5, "max": 15,
-		"desc": "Replace seized bearings. -6% jam chance, +5% grinder speed."},
+		"desc": "Replace seized bearings. +5% grinder speed."},
 	{"id": "expansion", "cat": "infra", "name": "Facility Expansion", "base": 2000.0, "growth": 2.4, "max": 6,
 		"desc": "Clear new ground and open two more waste piles."},
 	{"id": "keycard", "cat": "infra", "name": "Deep Clearance", "base": 25000.0, "growth": 1.0, "max": 1,
 		"desc": "Permit to dig past 6 m, into the sealed biohazard layer. Higher-value waste. Something else, too."},
 	# ---------------- Automation ----------------
-	# Helpers are monsters: rusted machine parts grown over with human flesh.
-	{"id": "collectors", "cat": "auto", "name": "Buy Flesh Collector", "base": 300.0, "growth": 1.7, "max": 12,
-		"desc": "A crawling heap of stitched flesh on rusted piston legs. It digs the junk and carries finds to storage."},
-	{"id": "feeders", "cat": "auto", "name": "Buy Flesh Loader", "base": 450.0, "growth": 2.2, "max": 4,
-		"desc": "A bigger one, with a deeper cage on its back. Carries waste from the storage bin to the shredder."},
-	{"id": "sorters", "cat": "auto", "name": "Buy Flesh Sorter", "base": 1200.0, "growth": 1.9, "max": 6,
-		"desc": "Squats at the sorting table and picks through the waste with hook fingers. +5% value each."},
-	{"id": "mechanics", "cat": "auto", "name": "Buy Flesh Mechanic", "base": 1800.0, "growth": 2.5, "max": 3,
-		"desc": "Crawls into jammed cutters and dead generators until they run again."},
+	# The only help down here: monsters of rusted machine parts and human flesh. One kind
+	# does every job (workers/worker.gd); buy more of them and upgrade them below.
+	{"id": "monsters", "cat": "auto", "name": "Buy Flesh Monster", "base": 300.0, "growth": 1.55, "max": 20,
+		"desc": "Rusted machine parts and human flesh on six piston legs. It does every job: digs the junk, hauls finds to storage, and carries storage to the shredder."},
 	{"id": "workerSpeed", "cat": "auto", "name": "Adrenal Grafts", "base": 500.0, "growth": 1.35, "max": 20,
 		"desc": "Inject your helpers with something that makes them hurry. +10% helper speed."},
 	{"id": "workerCarry", "cat": "auto", "name": "Wider Ribcages", "base": 400.0, "growth": 1.35, "max": 15,
@@ -139,14 +132,10 @@ static func effect_text(id: String, l: int) -> String:
 		"powerEff": return "-%s draw" % _pct(l * 0.05)
 		"lighting": return "%d floodlight(s) online" % l
 		"storage": return "%d item storage" % (20 + l * 15)
-		"security": return "-%s incidents" % _pct(l * 0.08)
-		"machinery": return "-%s jams" % _pct(l * 0.06)
+		"machinery": return "+%s grinder speed" % _pct(l * 0.05)
 		"expansion": return "+%d piles" % (l * 2)
 		"keycard": return "ACCESS GRANTED" if l > 0 else "LOCKED"
-		"collectors": return "%d collector(s) crawling" % l
-		"feeders": return "%d loader(s) crawling" % l
-		"sorters": return "%d sorter(s), +%s value" % [l, _pct(l * 0.05)]
-		"mechanics": return "%d mechanic(s) crawling" % l
+		"monsters": return "%d monster(s) crawling" % l
 		"workerSpeed": return "+%s speed" % _pct(l * 0.1)
 		"workerCarry": return "%d kg per trip" % (8 + l * 2)
 		"intake": return "%.2f items/s" % (l * 0.25)
@@ -176,7 +165,7 @@ static func compute_stats(levels: Dictionary, prestige: Dictionary) -> Dictionar
 		"move_speed": (1.0 + L.call("boots") * 0.05) * (0.9 if gear >= 3 else 1.0),
 		"regen": 1.0 + L.call("regen") * 0.2,
 		"grind_speed": (1.0 + L.call("grindSpeed") * 0.12 + L.call("machinery") * 0.05) * ratio,
-		"value_mult": blade_mult(L.call("blades")) * (1.0 + L.call("sorting") * 0.06 + L.call("sorters") * 0.05)
+		"value_mult": blade_mult(L.call("blades")) * (1.0 + L.call("sorting") * 0.06)
 			* (1.0 + hope * 0.10) * pow(2.0, cures),
 		"input_cap": 12 + L.call("hopper") * 3,
 		"chambers": 1 + L.call("chambers"),
@@ -184,17 +173,12 @@ static func compute_stats(levels: Dictionary, prestige: Dictionary) -> Dictionar
 		"conveyor_speed": 1.0 + L.call("conveyor") * 0.15,
 		"sorting": L.call("sorting"),
 		"storage_cap": 20 + L.call("storage") * 15,
-		"incident_mult": maxf(0.1, 1.0 - L.call("security") * 0.08),
-		"jam_mult": maxf(0.1, 1.0 - L.call("machinery") * 0.06),
 		"power_cap": cap, "power_draw": draw, "power_ratio": ratio,
 		"generators": L.call("generators"),
 		"lights": L.call("lighting"),
 		"extra_piles": L.call("expansion") * 2,
 		"restricted": L.call("keycard") > 0,
-		"collectors": L.call("collectors"),
-		"feeders": L.call("feeders"),
-		"sorters": L.call("sorters"),
-		"mechanics": L.call("mechanics"),
+		"monsters": L.call("monsters"),
 		"worker_speed": 1.0 + L.call("workerSpeed") * 0.1,
 		"worker_carry": 8.0 + L.call("workerCarry") * 2.0,
 		"intake_rate": L.call("intake") * 0.25,

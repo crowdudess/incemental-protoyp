@@ -1,10 +1,11 @@
 class_name Worker
 extends Node3D
-## A helper monster you bought: rusted machine parts and human flesh. There are no other people down
-## here. Roles: collector, loader, sorter, mechanic. They only act while the game is
-## running (no offline work).
+## A monster you bought: rusted machine parts and human flesh. There are no other people down
+## here. Every monster does every job. Whenever it's free it picks one: feed the shredder
+## from storage if storage is backing up, otherwise dig the junk and haul finds to storage. Monsters only act while the
+## game is running (no offline work).
 
-var role := "collector"
+var role := "collector"   # the job it's doing right now: collector or loader
 var world: Node
 var speed := 2.4
 var carried: Array = []
@@ -17,15 +18,17 @@ var _rig: Dictionary
 var _anim_work := false
 var _label: Label3D
 
-const COLORS := {"collector": Color("b07060"), "loader": Color("8a3a30"), "sorter": Color("c0a090"), "mechanic": Color("6a4a5a")}
-const EYES := {"collector": Color("ff3a1a"), "loader": Color("ff3a1a"), "sorter": Color("d0ff60"), "mechanic": Color("ffb030")}
+var _size := 1.0
+const SKIN := Color("b07060")
+const EYE := Color("ff3a1a")
 var _servo_t := 0.0
 var _scan_t := 0.0
 
 func _ready() -> void:
-	_rig = MF.flesh_thing(COLORS[role], EYES[role], 1.25 if role == "loader" else 1.0)
+	_size = randf_range(0.92, 1.15)
+	_rig = MF.flesh_thing(SKIN, EYE, _size)
 	add_child(_rig["root"])
-	_label = MF.label(role.to_upper(), 22, Color(0.85, 0.55, 0.5, 0.35), 4)
+	_label = MF.label("", 22, Color(0.85, 0.55, 0.5, 0.35), 4)
 	_label.position.y = 1.35
 	_scan_t = randf() * 10.0
 	_label.visibility_range_end = 7.0
@@ -37,15 +40,29 @@ func _process(delta: float) -> void:
 	if Game.paused_world:
 		return
 	var spd: float = speed * Game.stats["worker_speed"]
+	if _state == "idle" and carried.is_empty():
+		_pick_job()
 	match role:
 		"collector": _collector(delta)
 		"loader": _loader(delta)
-		"sorter": _sorter(delta)
-		"mechanic": _mechanic(delta)
 	if _state == "walk":
 		_walk(delta, spd)
 	_animate(delta)
-	_rig["bag"].visible = carried.size() > 0 or (role == "sorter" and _anim_work)
+	_rig["bag"].visible = carried.size() > 0
+
+## Free hands: feed the shredder if the storage bin is backing up, otherwise go digging.
+func _pick_job() -> void:
+	var others: Array = get_parent().workers["monster"] if get_parent() is WorkerManager else []
+	var count := func(r: String) -> int:
+		return others.filter(func(m): return m != self and is_instance_valid(m) and m.role == r).size()
+	var want := "collector"
+	if Game.state["storage"].size() >= 4 and world.grinder.space_left() > 0 \
+			and (role == "loader" or count.call("loader") < maxi(1, ceili(others.size() / 3.0))):
+		want = "loader"
+	if want != role:
+		role = want
+		_timer = 0.0
+		_anim_work = false
 
 # ---------- movement along the baked navmesh ----------
 var _path := PackedVector3Array()
@@ -118,7 +135,7 @@ func _animate(delta: float) -> void:
 	var breath := sin(Time.get_ticks_msec() * 0.0025 + _scan_t) * 0.03
 	body.position.y = (absf(sin(_walk_t * 2.2)) * 0.05) if walking else 0.0
 	body.rotation.z = sin(_walk_t * 1.1) * 0.05 if walking else 0.0
-	var sc: float = 1.25 if role == "loader" else 1.0
+	var sc: float = _size
 	body.scale = Vector3(sc * (1.0 + breath), sc * (1.0 - breath * 0.5), sc * (1.0 + breath))
 	var t := Time.get_ticks_msec() * 0.001
 	var arm: Node3D = _rig["arm"]
@@ -221,7 +238,7 @@ func _deposit() -> void:
 			var p: Vector3 = world.storage.global_position + Vector3(randf_range(-1.5, 1.5), 1.0, 2.2)
 			LooseItem.spawn(get_tree().current_scene, id, p, Vector3(0, 1, 0.5))
 			if ItemDB.rarity_index(id) >= 3 or ItemDB.ITEMS[id].get("lore", false):
-				Game.say("A collector set aside: %s (by storage)" % Game.item_name(id), ItemDB.rarity_color(id))
+				Game.say("A monster set aside: %s (by storage)" % Game.item_name(id), ItemDB.rarity_color(id))
 		else:
 			keep.append(id)
 	var n: int = world.storage.deposit(keep)
@@ -259,52 +276,3 @@ func _loader(delta: float) -> void:
 				carried = carried.slice(n)
 				_state = "idle"
 				_timer = 0.8
-
-func _sorter(_delta: float) -> void:
-	if _state == "idle":
-		var slot: int = world.get_node("Workers").workers["sorter"].find(self)
-		var side := 1.0 if slot % 2 == 0 else -1.0
-		_go(world.sorting_table_pos + Vector3(-0.8 + (slot / 2) * 0.8, 0, 0.95 * side))
-	elif _state == "arrived":
-		_state = "work"
-		_anim_work = Game.power_on
-		look_at(Vector3(world.sorting_table_pos.x, 0, world.sorting_table_pos.z), Vector3.UP)
-		rotate_y(PI)
-	elif _state == "work":
-		_anim_work = Game.power_on
-
-func _mechanic(delta: float) -> void:
-	var g: Grinder = world.grinder
-	if _state == "walk" and get_meta("job", "") == "patrol" and (g.jammed or not Game.power_on):
-		_state = "idle"  # drop the patrol for an emergency
-	match _state:
-		"idle":
-			if g.jammed:
-				_go(g.panel.global_position + Vector3(0, 0, 1.0))
-				set_meta("job", "jam")
-			elif not Game.power_on:
-				_go(world.generator.global_position + Vector3(2.2, 0, 2.6))
-				set_meta("job", "power")
-			else:
-				_timer -= delta
-				if _timer <= 0.0:
-					_timer = 6.0
-					_go(world.generator.global_position + Vector3(randf_range(-2, 2), 0, 3.5))
-					set_meta("job", "patrol")
-		"arrived":
-			if get_meta("job", "") in ["jam", "power"]:
-				_state = "work"
-				_anim_work = true
-				_timer = 5.0
-			else:
-				_state = "idle"
-		"work":
-			_timer -= delta * Game.stats["worker_speed"]
-			if _timer <= 0.0:
-				_anim_work = false
-				if get_meta("job", "") == "jam":
-					g.unjam()
-				else:
-					world.generator.restore_power()
-				_state = "idle"
-				_timer = 3.0

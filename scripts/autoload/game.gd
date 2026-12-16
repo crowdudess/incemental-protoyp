@@ -23,7 +23,7 @@ var earn_rate := 0.0          # smoothed $/s
 var _earn_window := 0.0
 var _earn_timer := 0.0
 var loot_boost := 1.0         # set by random events
-var power_on := true          # false during a power outage event
+var power_on := true          # the power never goes out any more; kept for the machines that read it
 var value_buff := 0.0         # seconds of x2 value left (Metabolic Accelerant findings)
 var paused_world := false     # true while terminal/inspect/ending UIs are open
 var rng := RandomNumberGenerator.new()
@@ -293,6 +293,15 @@ func load_game() -> void:
 	for n in fresh["notes"]:
 		notes.append(int(n))
 	fresh["notes"] = notes
+	# older saves had four kinds of helper: they are all monsters now
+	var ups: Dictionary = fresh["upgrades"]
+	var old := 0
+	for k in ["collectors", "feeders", "sorters", "mechanics"]:
+		old += int(ups.get(k, 0))
+		ups.erase(k)
+	if old > 0:
+		ups["monsters"] = mini(20, int(ups.get("monsters", 0)) + old)
+	ups.erase("security")  # only reduced breakdowns and outages, which no longer happen
 	# drop unknown item ids from older saves
 	fresh["inventory"] = fresh["inventory"].filter(func(i): return ItemDB.ITEMS.has(i))
 	fresh["storage"] = fresh["storage"].filter(func(i): return ItemDB.ITEMS.has(i))

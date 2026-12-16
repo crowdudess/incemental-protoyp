@@ -9,7 +9,7 @@ var rng := RandomNumberGenerator.new()
 
 const EVENTS := [
 	["shipment", 26.0], ["abandoned_truck", 14.0], ["rare_container", 10.0],
-	["breakdown", 12.0], ["outage", 9.0], ["package", 10.0],
+	["package", 10.0],
 	["surge", 9.0], ["research", 8.0],
 ]
 
@@ -43,10 +43,6 @@ func _pick() -> String:
 
 func _weight(e: Array) -> float:
 	var w: float = e[1]
-	if e[0] in ["breakdown", "outage"]:
-		w *= Game.stats["incident_mult"]
-		if Game.state["processed"] < 25:
-			w = 0.0  # spare brand-new players
 	if e[0] == "research" and Game.state["notes"].size() < 1:
 		w *= 0.3
 	return w
@@ -67,14 +63,6 @@ func trigger(kind: String) -> void:
 			_container("crate", world.random_open_point(), 1, 25.0, 0)
 			Game.say("EVENT: Something sealed and heavy has surfaced. Look for the glow.", Color("d8a63a"))
 			Sfx.play("discover2", -6.0, 0.0)
-		"breakdown":
-			if Game.power_on:
-				world.grinder.jam()
-		"outage":
-			if Game.power_on:
-				Game.power_on = false
-				Sfx.play("power_down", 0.0, 0.0)
-				Game.say("EVENT: POWER OUTAGE. Restart the generators at the power shed.", Color("ff5040"))
 		"package":
 			var c := _container("package", world.package_point, 2, 4.0, 0)
 			c.guaranteed_note = Game.state["notes"].size() < LoreDB.NOTES.size()

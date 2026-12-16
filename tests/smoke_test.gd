@@ -294,12 +294,13 @@ func run() -> void:
 	check(bought == UpgradeDB.total_tiers(), "bought every tier (%d / %d)" % [bought, UpgradeDB.total_tiers()])
 	print("== monsters")
 	var wm0 := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
-	check(Game.level("collectors") == 12 and wm0.workers["collector"].size() == 12, "flesh collectors are bought at the terminal")
+	check(Game.level("monsters") == 20 and wm0.workers["monster"].size() == 20, "20 flesh monsters bought at the terminal")
+	check(not UpgradeDB.UPGRADES.any(func(u): return u["id"] in ["collectors", "feeders", "sorters", "mechanics", "security"]), "one kind of monster, no breakdown upgrades")
 	await frames(10)
 	check(Game.stats["chambers"] == 8, "8 chambers")
 	check(Game.stats["auto_feed"], "auto feeder installed")
 	var w := main.get_children().filter(func(c): return c is WorkerManager)[0] as WorkerManager
-	check(w.workers["collector"].size() == 12, "12 collectors visible in world")
+	check(w.workers["monster"].size() == 20, "20 monsters visible in world")
 	check(field.can_dig(deep_c) == "", "Deep Clearance lets you dig into the sealed layer")
 	field.cnt[deep_c] = deep_n0
 	field._refresh_column(deep_c)
@@ -310,19 +311,19 @@ func run() -> void:
 	for i in 30:
 		Game.state["storage"].append("gauze")
 	var m0: float = Game.state["money"]
-	await secs(20.0)
+	await secs(3.0)
+	var loaders: int = w.workers["monster"].filter(func(m): return m.role == "loader").size()
+	check(loaders > 0 and loaders <= 7, "with storage backed up, some monsters switch to feeding the shredder (%d of 20)" % loaders)
+	await secs(17.0)
 	check(Game.state["money"] > m0, "automation earns money (+%s)" % Game.money_str(Game.state["money"] - m0))
-	check(Game.state["storage"].size() < 30 or g.queue.size() + g.slots.size() > 0, "conveyor/loaders move storage to grinder (storage %d, queue %d, slots %d, power %s, jammed %s, auto %s)" % [Game.state["storage"].size(), g.queue.size(), g.slots.size(), Game.power_on, g.jammed, Game.stats["auto_feed"]])
+	check(Game.state["storage"].size() < 30 or g.queue.size() + g.slots.size() > 0, "conveyor and monsters move storage to the grinder (storage %d, queue %d, slots %d, power %s, jammed %s, auto %s)" % [Game.state["storage"].size(), g.queue.size(), g.slots.size(), Game.power_on, g.jammed, Game.stats["auto_feed"]])
 
 	print("== events")
 	for e in main.events.EVENTS:
 		main.events.trigger(e[0])
 		await frames(5)
-	check(not Game.power_on, "outage cuts power")
-	check(g.jammed or true, "breakdown event fired")
-	await secs(16.0)
-	check(Game.power_on, "mechanic restored power")
-	check(not g.jammed, "mechanic cleared jam")
+	check(Game.power_on and not g.jammed, "no event cuts the power or jams the grinder")
+	check(not main.events.EVENTS.any(func(e): return e[0] in ["outage", "breakdown"]), "no outage or breakdown events exist")
 
 	print("== the deep layer & the cure")
 	check(Game.cure_chance() == 0.0, "no cure chance without notes")

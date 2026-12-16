@@ -53,7 +53,7 @@ runtime, so the repo is pure code.
 | WASD | Walk |
 | Shift | Sprint (uses stamina) |
 | Mouse | Look |
-| **E** | Use things. **Hold** on the junk floor to dig, also clears jams and restarts generators. E on an item puts it in your bag |
+| **E** | Use things. **Hold** on the junk floor to dig. E on an item puts it in your bag |
 | **Left click** | **Grab** a loose item in your hands. Click again to **throw** it; **hold** to wind up a harder throw. Things too heavy to lift are **dragged** instead |
 | **Right click** | While holding an item: **drop** it. With the **Suction Pack**: suck loose items into your tank |
 | **G** | **Drop from your bag**, one item at a time (hold to keep dropping). Stand at the pit's edge to empty your bag into the shredder |
@@ -98,7 +98,7 @@ them. **Reset to defaults** puts everything back.
    from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
    cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 32 upgrade lines with **514 tiers** in total in total,
+5. **Upgrade** at the physical terminal. There are 28 upgrade lines with **499 tiers** in total,
    across Scavenging, Processing, Infrastructure and Automation.
 6. **Automate** with conveyors, intake chutes and flesh monsters you buy.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
@@ -119,20 +119,21 @@ them. **Reset to defaults** puts everything back.
     joints, a corroded motor on its back cabled into the meat, a rusted cage for finds, an
     eyeball in a rusted camera housing, and a hydraulic arm with hook fingers. They breathe,
     scuttle and squelch, and their eye scans the dark when they're idle.
-  - The terminal also sells upgrades for them: Adrenal Grafts (speed), Wider Ribcages
-    (carrying) and Hazmat Certification (the sealed layer).
-- **Helper jobs**:
-  - **Collectors** search piles and haul finds to storage. Anything rare is set aside on the
-    ground for you to inspect.
-  - **Loaders** carry stock from storage into the grinder.
-  - **Sorters** work the sorting table.
-  - **Mechanics** clear jams and restart the generators.
+  - There is **one kind of monster, and it does every job**. Buy more of them (**Buy Flesh
+    Monster**, up to 20) and upgrade them: Adrenal Grafts (speed), Wider Ribcages
+    (carrying) and Hazmat Certification (they dig the sealed layer too).
+  - Whenever a monster is free it picks a job:
+    - **Dig and haul**: crawl out into the junk, dig, and carry the finds back to the
+      storage bin. Rare finds, documents and untested serums are set aside on the ground
+      by storage for you.
+    - **Feed the shredder**: when storage is backing up, some of them (at most a third)
+      carry it to the shredder instead.
+- **Nothing breaks down**: the grinder never jams and the power never goes out. More
+  generators are still needed to power more processing chambers.
 - **Random events** happen every 1–2 minutes:
   - a waste load crashing down the chute (a fresh pile on the mound, all piles topped up)
   - a wrecked truck dropped down the chute
   - a sealed rare crate
-  - grinder breakdowns
-  - power outages
   - a mysterious package
   - a discovery surge
   - an old research container
@@ -251,8 +252,8 @@ scripts/
   world/garbage_pile.gd       # searchable piles (deplete and refill while playing)
   world/search_container.gd   # event containers (truck, crate, research container, package)
   world/loose_item.gd         # physical items (RigidBody3D)
-  world/grinder.gd            # the sunken shredder pit: hopper queue, cutters, chambers, jams
-  world/grinder_panel.gd      # live status panel / jam clearing
+  world/grinder.gd            # the sunken shredder pit: hopper queue, cutters, chambers
+  world/grinder_panel.gd      # live status panel
   world/storage_bin.gd, conveyor.gd, terminal.gd, generator_shed.gd
   player/player.gd            # first-person controller, hands, carts, interaction, inspection
   workers/worker.gd, worker_manager.gd   # the flesh monsters you buy
@@ -288,9 +289,10 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
-- buying all 514 upgrade tiers
+- buying all 499 upgrade tiers; 20 monsters, which switch to feeding the shredder when
+  storage backs up
 - automation earning money
-- every random event, with mechanics recovering from them
+- every random event; none of them cuts the power or jams the grinder
 - digging: the stack drops, collision follows, depth gives rarer finds, the sealed layer
   needs Deep Clearance
 - grabbing and throwing into the shredder, suction, falling into the pit

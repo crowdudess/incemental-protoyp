@@ -115,12 +115,12 @@ func _wait(t: float) -> void:
 func _helper_shots(out: String) -> void:
 	var w = main
 	Game.state["money"] = 1e6
-	for id in ["collectors", "collectors", "sorters", "sorters"]:
+	for id in ["monsters", "monsters", "monsters", "monsters"]:
 		Game.try_buy(id)
 	await _wait(0.3)
 	# freeze them in place in front of the camera for a close look
 	var wm: WorkerManager = w.get_node("Workers")
-	var all: Array = wm.workers["collector"] + wm.workers["sorter"]
+	var all: Array = wm.workers["monster"]
 	var spots := [Vector3(3.6, 0, 12.2), Vector3(5.0, 0, 12.8), Vector3(2.4, 0, 13.4), Vector3(4.2, 0, 14.4)]
 	for i in all.size():
 		all[i].set_process(false)

@@ -497,9 +497,6 @@ func _finish(s: Dictionary) -> void:
 	Sfx.play_at("crunch", global_position + Vector3(0, -1, 0.5), -4.0, 0.2)
 	if ItemDB.rarity_index(id) >= 2:
 		Sfx.play_at("cash", global_position + Vector3(0, 1, 2), -2.0, 0.0)
-	# small chance of a jam on every processed item
-	if randf() < 0.0035 * Game.stats["jam_mult"] * Game.stats["incident_mult"]:
-		jam()
 
 ## Organs and blood spray red, everything else spits shreds of its own colour.
 func _bits_color(id: String) -> Color:
