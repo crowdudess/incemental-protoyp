@@ -38,6 +38,10 @@ func _ready() -> void:
 		await _ui_shots(out)
 		get_tree().quit()
 		return
+	if args.size() > 1 and args[1] == "map":
+		await _map_shots(out)
+		get_tree().quit()
+		return
 	if args.size() > 1 and args[1] == "menu":
 		await _menu_shots(out)
 		get_tree().quit()
@@ -195,6 +199,92 @@ func _plasma_shots(out: String) -> void:
 	Game.state["storage"] = ["gauze", "kidney", "meds", "liver", "tubing", "heart", "syringe", "lung"]
 	await _wait(1.5)
 	await _shot(out + "/14_hide_belt.png", Vector3(1.6, 0.2, 5.6), -0.75, -0.3)
+
+## The map: a labelled top-down plan of the whole cave and of the platform, angled
+## bird's-eye views, and a few walks around the platform at eye height. The overhead
+## shots get extra light and no fog so the layout can be read; the eye-height ones are
+## lit as in the game.
+func _map_shots(out: String) -> void:
+	var w = main
+	Game.state["money"] = 1e9
+	for id in ["plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaDrain", "plasmaCans", "plasmaCans", "hopper", "autoFeed",
+			"conveyor", "feederLine", "plasmaTubing", "storage", "generators", "monsters", "monsters", "monsters", "lighting"]:
+		Game.try_buy(id)
+	Game.state["money"] = 2400.0
+	Game.state["plasma"] = 120.0
+	Game.state["gen_fuel"] = 18.0
+	w.field.set_view_range(400.0)
+	await _wait(2.0)
+	# eye-height walk first, while the cave is lit as in the game
+	await _shot(out + "/36_walk_spawn.png", Vector3(0, 0.2, 18.5), 0.0, -0.12)
+	await _shot(out + "/37_walk_machines.png", Vector3(-6.0, 0.2, 13.0), 0.46, -0.12)
+	await _shot(out + "/38_walk_tanks.png", Vector3(4.0, 0.2, -6.5), -2.0, -0.1)
+	await _shot(out + "/39_walk_edge.png", Vector3(-17.5, 0.2, 24.0), 2.4, -0.05)
+	main.ui.visible = false
+	var env: Environment = w._env
+	env.fog_enabled = false
+	env.volumetric_fog_enabled = false
+	env.ambient_light_energy = 1.2
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-1.15, 0.5, 0)
+	sun.light_energy = 1.3
+	sun.light_color = Color("e0d8c0")
+	sun.shadow_enabled = false   # the concrete ceiling would block it
+	w.add_child(sun)
+	var cam := Camera3D.new()
+	w.add_child(cam)
+	cam.current = true
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.near = 0.05
+	cam.far = 120.0
+	var tags: Array = []
+	var tag := func(text: String, pos: Vector3, px: float) -> void:
+		var l := Label3D.new()
+		l.text = text
+		l.font_size = 64
+		l.outline_size = 18
+		l.pixel_size = px
+		l.modulate = Color("f0d890")
+		l.outline_modulate = Color(0, 0, 0, 0.9)
+		l.no_depth_test = true
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.position = pos + Vector3(0, 6, 0)
+		w.add_child(l)
+		tags.append(l)
+	# the whole cave
+	cam.size = (w.CAVE_Z_MAX - w.CAVE_Z_MIN) + 4.0
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), Vector3(0, 27, (w.CAVE_Z_MAX + w.CAVE_Z_MIN) / 2.0))
+	await _shot(out + "/30_map_cave.png", Vector3.ZERO, 0.0, 0.0, false)
+	for t in [["PLATFORM", Vector3(-2, 0, 8)], ["CHUTE\n(you fell in here)", w.CHUTE], ["JUNK MOUNTAINS", Vector3(-42, 0, -20)],
+			["JUNK MOUNTAINS", Vector3(42, 0, -20)], ["LANDFILL", Vector3(-30, 0, 34)], ["LANDFILL", Vector3(32, 0, 34)],
+			["DEEP PILES", Vector3(0, 0, -38)]]:
+		tag.call(t[0], t[1], 0.045)
+	await _shot(out + "/30b_map_cave_labelled.png", Vector3.ZERO, 0.0, 0.0, false)
+	for t in tags:
+		t.queue_free()
+	tags.clear()
+	# the platform up close
+	cam.size = 40.0
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), Vector3(-2, 22, 8.5))
+	await _shot(out + "/31_map_platform.png", Vector3.ZERO, 0.0, 0.0, false)
+	for t in [["GRINDER", Vector3(0, 0, -1.5)], ["STORAGE", w.storage.global_position + Vector3(1.6, 0, 0)],
+			["GENERATOR", w.generator.global_position], ["PLASMA TANKS", Vector3(13.2, 0, -4.5)],
+			["TERMINAL", Vector3(-4.5, 0, 9)], ["MAINTENANCE", Vector3(-12, 0, 13)], ["TEST SUBJECT", w.subject.global_position],
+			["SORTING TABLE", w.sorting_table_pos], ["YOU START HERE", Vector3(0, 0, 15.5)], ["MONSTER PEN", w.worker_spawn]]:
+		tag.call(t[0], t[1], 0.016)
+	await _shot(out + "/31b_map_platform_labelled.png", Vector3.ZERO, 0.0, 0.0, false)
+	for t in tags:
+		t.queue_free()
+	# angled bird's-eye views
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.fov = 62.0
+	for v in [["32_birdseye_south", Vector3(-16, 22, 46), Vector3(-2, 0, 6)],
+			["33_birdseye_north", Vector3(6, 22, -40), Vector3(-2, 0, 10)],
+			["34_birdseye_west", Vector3(-50, 20, 10), Vector3(0, 0, 8)],
+			["35_birdseye_platform", Vector3(18, 12, 26), Vector3(-3, 0, 6)]]:
+		cam.look_at_from_position(v[1], v[2])
+		await _shot(out + "/" + v[0] + ".png", Vector3.ZERO, 0.0, 0.0, false)
 
 ## The interface: HUD with prompt, streak and toasts; the terminal; the bag; the pause menu.
 func _ui_shots(out: String) -> void:

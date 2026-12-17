@@ -82,6 +82,16 @@ You can turn them off under Interface.
 |---|---|
 | ![HUD](docs/20_hud.png) | ![Upgrade tree](docs/24_upgrade_tree.png) |
 
+### The map
+
+| | |
+|---|---|
+| ![Cave plan](docs/map/30b_map_cave_labelled.png) | ![Platform plan](docs/map/31b_map_platform_labelled.png) |
+| ![Platform from above](docs/map/35_birdseye_platform.png) | ![From the west](docs/map/34_birdseye_west.png) |
+
+The overhead views are lit up and fog-free so the layout reads; in the game it is dark.
+More in `docs/map/` (render them with the `map` screenshot mode).
+
 ### Pause menu and settings
 
 Settings are saved to `user://settings.cfg`, separate from your save, so wiping a run keeps
