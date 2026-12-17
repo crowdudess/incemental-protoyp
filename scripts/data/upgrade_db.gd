@@ -110,6 +110,95 @@ const UPGRADES := [
 		"desc": "Thicken their hides. Your collectors will dig into the sealed deep layer too.", "req": {"keycard": 1}},
 ]
 
+# ---------------- the upgrade tree ----------------
+## Each upgrade's parent in the tree ("" = the root, THE PIT, which you always have).
+## A node can be bought once its parent has at least one level. Some nodes also keep
+## an extra "req" (e.g. the Feeder Plasma Line needs the Automatic Feeder too).
+const TREE := {
+	# processing, straight up
+	"grindSpeed": "", "blades": "grindSpeed", "extraBlades": "blades", "streak": "extraBlades",
+	"hopper": "grindSpeed", "chambers": "hopper", "autoFeed": "hopper", "conveyor": "autoFeed", "sorting": "autoFeed",
+	# infrastructure
+	"storage": "", "lighting": "storage", "generators": "storage", "powerEff": "generators",
+	"machinery": "generators", "expansion": "machinery", "keycard": "expansion",
+	# plasma blood
+	"plasmaTanks": "", "plasmaDrain": "plasmaTanks", "plasmaExtract": "plasmaDrain", "tankSize": "plasmaTanks",
+	"plasmaCans": "plasmaTanks", "canSize": "plasmaCans", "feederLine": "plasmaTanks",
+	"plasmaTubing": "plasmaTanks", "hosePump": "plasmaTubing", "bloodBurner": "plasmaTubing",
+	# automation
+	"monsters": "", "workerSpeed": "monsters", "workerCarry": "monsters", "hazmat": "workerCarry", "intake": "monsters",
+	# scavenging
+	"searchSpeed": "", "carry": "searchSpeed", "gear": "carry", "lift": "carry", "boots": "carry",
+	"extraFind": "searchSpeed", "luck": "extraFind", "regen": "luck", "magnet": "extraFind",
+}
+## Branch order around the circle, clockwise from the top.
+const BRANCHES := ["grindSpeed", "storage", "plasmaTanks", "monsters", "searchSpeed"]
+
+static func parent_of(id: String) -> String:
+	return TREE.get(id, "")
+
+static func children_of(id: String) -> Array:
+	var out: Array = []
+	for u in UPGRADES:
+		if TREE.has(u["id"]) and TREE[u["id"]] == id:
+			out.append(u["id"])
+	if id == "":
+		out = BRANCHES.duplicate()
+	return out
+
+## Everything an upgrade needs before you can buy it: its tree parent plus any extra req.
+static func reqs(id: String) -> Dictionary:
+	var u := get_upgrade(id)
+	var r: Dictionary = (u.get("req", {}) as Dictionary).duplicate()
+	var p := parent_of(id)
+	if p != "":
+		r[p] = maxi(1, int(r.get(p, 0)))
+	return r
+
+static var _layout_cache := {}
+
+## Node positions for the tree view (root at 0,0): every leaf gets an equal slice of
+## the circle, each node sits at the mean angle of its leaves, deeper nodes further out.
+static func layout() -> Dictionary:
+	if not _layout_cache.is_empty():
+		return _layout_cache
+	var leaves: Array = []
+	var depth := {}
+	var walk := func(self_ref: Callable, id: String, d: int) -> void:
+		depth[id] = d
+		var ch := children_of(id)
+		if ch.is_empty():
+			leaves.append(id)
+		for c in ch:
+			self_ref.call(self_ref, c, d + 1)
+	for b in BRANCHES:
+		walk.call(walk, b, 0)
+	var slot := TAU / leaves.size()
+	var angle := {}
+	for i in leaves.size():
+		angle[leaves[i]] = i * slot
+	# rotate so the first branch is centred straight up
+	var mean := func(self_ref: Callable, id: String) -> float:
+		var ch := children_of(id)
+		if ch.is_empty():
+			return angle[id]
+		var s := 0.0
+		for c in ch:
+			s += self_ref.call(self_ref, c)
+		var a := s / ch.size()
+		angle[id] = a
+		return a
+	for b in BRANCHES:
+		mean.call(mean, b)
+	var rot: float = -PI / 2.0 - angle[BRANCHES[0]]
+	var out := {"": Vector2.ZERO}
+	for id in depth:
+		var r := 190.0 + int(depth[id]) * 140.0
+		var a: float = angle[id] + rot
+		out[id] = Vector2(cos(a), sin(a)) * r
+	_layout_cache = out
+	return out
+
 static func get_upgrade(id: String) -> Dictionary:
 	for u in UPGRADES:
 		if u["id"] == id:

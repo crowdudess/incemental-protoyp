@@ -163,11 +163,11 @@ func _plasma_shots(out: String) -> void:
 	Game.state["money"] = 1e9
 	main.player.open_terminal()
 	await _wait(0.3)
-	main.ui._term_tabs.current_tab = 4
+	main.ui._term_tabs.current_tab = 5
 	await _shot(out + "/05d_terminal_plasma.png", Vector3.ZERO, 0.0, 0.0, false)
 	main.ui._close_all()
 	await _wait(0.3)
-	for id in ["plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaDrain", "plasmaCans", "plasmaCans", "plasmaCans", "autoFeed", "feederLine", "plasmaTubing", "extraBlades", "extraBlades", "extraBlades", "extraBlades", "streak"]:
+	for id in ["grindSpeed", "hopper", "blades", "plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaTanks", "plasmaDrain", "plasmaCans", "plasmaCans", "plasmaCans", "autoFeed", "feederLine", "plasmaTubing", "extraBlades", "extraBlades", "extraBlades", "extraBlades", "streak"]:
 		Game.try_buy(id)
 	Game.state["plasma"] = 150.0
 	Game.state["gen_fuel"] = 22.0
@@ -199,7 +199,8 @@ func _plasma_shots(out: String) -> void:
 ## The interface: HUD with prompt, streak and toasts; the terminal; the bag; the pause menu.
 func _ui_shots(out: String) -> void:
 	Game.state["money"] = 48250.0
-	for id in ["plasmaTanks", "plasmaDrain", "plasmaCans", "streak", "streak", "grindSpeed", "grindSpeed", "gear", "gear"]:
+	for id in ["plasmaTanks", "plasmaDrain", "plasmaCans", "grindSpeed", "grindSpeed", "blades", "extraBlades", "streak", "streak",
+			"searchSpeed", "carry", "gear", "gear", "storage", "generators", "monsters", "monsters", "hopper"]:
 		Game.try_buy(id)
 	Game.state["money"] = 12840.0
 	Game.state["plasma"] = 37.5
@@ -215,7 +216,11 @@ func _ui_shots(out: String) -> void:
 	Game.say("Plasma blood runs off the cutters into the pit. Buy a Plasma Tank and the Grinder Drain Line to keep it.", Color("ff7070"))
 	await _shot(out + "/20_hud.png", Vector3(-0.8, 0.2, 5.4), 0.05, -0.55)
 	main.player.open_terminal()
-	main.ui._term_tabs.current_tab = 1
+	main.ui._term_tabs.current_tab = 0
+	await _wait(0.2)
+	main.ui._tree.select("extraBlades")
+	await _shot(out + "/24_upgrade_tree.png", Vector3.ZERO, 0.0, 0.0, false)
+	main.ui._term_tabs.current_tab = 2
 	await _shot(out + "/21_terminal.png", Vector3.ZERO, 0.0, 0.0, false)
 	main.ui._close_all()
 	main.ui._open_inventory()

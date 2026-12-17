@@ -354,6 +354,34 @@ func run() -> void:
 	player._pitch = 0.0
 	player.head.rotation.x = 0.0
 
+	print("== upgrade tree")
+	var pos := UpgradeDB.layout()
+	check(UpgradeDB.UPGRADES.all(func(u): return UpgradeDB.TREE.has(u["id"])), "every upgrade has a place in the tree")
+	var min_d := 1e9
+	var keys: Array = pos.keys()
+	for i in keys.size():
+		for j in range(i + 1, keys.size()):
+			min_d = minf(min_d, (pos[keys[i]] as Vector2).distance_to(pos[keys[j]]))
+	check(min_d > 70.0, "tree nodes don't overlap (closest %.0f px apart)" % min_d)
+	for k in ["searchSpeed", "carry", "gear"]:
+		Game.state["upgrades"][k] = 0
+	Game.recompute_stats()
+	Game.state["money"] = 1e6
+	check(not Game.upgrade_state("searchSpeed")["locked"] and Game.upgrade_state("carry")["locked"], "branch roots open from THE PIT; their children wait for the parent")
+	main.player.open_terminal()
+	await frames(3)
+	var tree: UpgradeTree = ui._tree
+	check(ui._term_tabs.current_tab == 0 and tree.is_visible_in_tree(), "the terminal opens on the upgrade tree")
+	check(tree.state("carry") == "rumor" and tree.state("gear") == "hidden" and tree._nodes["carry"].text == "?", "nodes past your reach show as ? and further ones are hidden")
+	tree.select("searchSpeed")
+	ui._td["btn"].pressed.emit()
+	await frames(2)
+	check(Game.level("searchSpeed") == 1 and tree.state("carry") in ["buy", "poor"] and tree.state("gear") == "rumor", "buying a node opens the next ones")
+	ui._close_all()
+	for k in ["searchSpeed"]:
+		Game.state["upgrades"][k] = 0
+	Game.recompute_stats()
+
 	print("== upgrades")
 	Game.state["money"] = 1e12
 	var bought := 0

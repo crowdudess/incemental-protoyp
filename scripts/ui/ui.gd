@@ -763,7 +763,7 @@ const T_BG := Color(0.035, 0.025, 0.012, 0.98)
 var _term_cat_tabs := {}     # category id -> tab index
 
 func _build_terminal() -> void:
-	_term_panel = _center_panel(Vector2(1040, 660))
+	_term_panel = _center_panel(Vector2(1180, 690))
 	var tp := _box(T_BG, Color("1a1814"), 10, 4, true, 22)
 	tp.border_color = Color("24211b")   # a thick metal bezel round the screen
 	_term_panel.add_theme_stylebox_override("panel", tp)
@@ -802,6 +802,7 @@ func _build_terminal() -> void:
 	_term_tabs.add_theme_color_override("font_hovered_color", Color("f0d0a0"))
 	_term_tabs.add_theme_font_size_override("font_size", 13)
 	v.add_child(_term_tabs)
+	_build_tree_tab()
 	for cat in UpgradeDB.CATEGORIES:
 		var sc := ScrollContainer.new()
 		sc.name = cat["name"]
@@ -832,6 +833,110 @@ func _build_terminal() -> void:
 	_protocol.name = "PROTOCOL"
 	_term_tabs.add_child(_protocol)
 	_term_tabs.tab_changed.connect(func(_i): Sfx.play("click", -8.0); _refresh_terminal(true))
+
+# ---- the upgrade tree tab ----
+var _tree: UpgradeTree
+var _td := {}   # detail panel widgets
+
+func _build_tree_tab() -> void:
+	var h := HBoxContainer.new()
+	h.name = "UPGRADE TREE"
+	h.add_theme_constant_override("separation", 10)
+	_term_tabs.add_child(h)
+	_tree = UpgradeTree.new()
+	_tree.font = font
+	_tree.font_head = font_head
+	_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h.add_child(_tree)
+	_tree.selected.connect(func(_id): _refresh_tree_detail())
+	_tree.buy.connect(func(id): _buy(id))
+	var d := PanelContainer.new()
+	d.custom_minimum_size = Vector2(290, 0)
+	d.add_theme_stylebox_override("panel", _box(Color(0.06, 0.04, 0.02, 0.9), Color("4a3418"), 1, 2, false, 14))
+	h.add_child(d)
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 8)
+	d.add_child(dv)
+	_td["name"] = _head("SELECT A NODE", 16, Color("f8e0b0"))
+	_td["name"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dv.add_child(_td["name"])
+	_td["lvl"] = _label("", 12, T_DIM)
+	dv.add_child(_td["lvl"])
+	_td["bar"] = _bar(T_GREEN.darkened(0.2), 4)
+	dv.add_child(_td["bar"])
+	_td["desc"] = _label("Click a node on the tree to see what it does. Nodes branch out from THE PIT: buy one to open the ones behind it.", 12, Color("a8884e"))
+	_td["desc"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dv.add_child(_td["desc"])
+	var eff := RichTextLabel.new()
+	eff.bbcode_enabled = true
+	eff.fit_content = true
+	eff.scroll_active = false
+	eff.add_theme_font_override("normal_font", font)
+	eff.add_theme_font_size_override("normal_font_size", 13)
+	eff.add_theme_color_override("default_color", Color("e8d890"))
+	dv.add_child(eff)
+	_td["eff"] = eff
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dv.add_child(sp)
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 58)
+	btn.add_theme_font_override("font", font_head)
+	btn.add_theme_font_size_override("font_size", 15)
+	btn.pressed.connect(func():
+		if _tree.selected_id != "":
+			_buy(_tree.selected_id))
+	btn.visible = false
+	dv.add_child(btn)
+	_td["btn"] = btn
+	_td["btn_state"] = ""
+	var hint := _label("DRAG to pan  ·  WHEEL to zoom\nDOUBLE-CLICK a node to buy", 10, T_DIM)
+	dv.add_child(hint)
+	var rc := Button.new()
+	rc.text = "RE-CENTRE"
+	rc.add_theme_font_size_override("font_size", 11)
+	rc.pressed.connect(_tree.center_view)
+	dv.add_child(rc)
+
+func _refresh_tree_detail() -> void:
+	if _tree == null:
+		return
+	_tree.refresh()
+	var id := _tree.selected_id
+	if id == "":
+		return
+	var u := UpgradeDB.get_upgrade(id)
+	var s := Game.upgrade_state(id)
+	var l: int = s["level"]
+	_td["name"].text = u["name"].to_upper()
+	_td["lvl"].text = "LEVEL %d / %d" % [l, u["max"]]
+	_td["bar"].value = float(l) / maxf(1.0, float(u["max"]))
+	_td["desc"].text = u["desc"]
+	var btn: Button = _td["btn"]
+	btn.visible = true
+	var state := ""
+	if s["maxed"]:
+		state = "max"
+		_td["eff"].text = "%s\n[color=#8a7a5a]MAXED[/color]" % UpgradeDB.effect_text(id, l)
+		btn.text = "MAXED"
+	elif s["locked"]:
+		state = "lock"
+		var need: Array = []
+		var rq := UpgradeDB.reqs(id)
+		for k in rq:
+			if Game.level(k) < int(rq[k]):
+				need.append(UpgradeDB.get_upgrade(k)["name"])
+		_td["eff"].text = "[color=#6a5a44]NEEDS: %s[/color]" % ", ".join(need)
+		btn.text = "LOCKED"
+	else:
+		state = "buy" if s["affordable"] else "poor"
+		_td["eff"].text = "NOW   %s\n[color=#e8b060]NEXT[/color]  [color=#ffe8c0]%s[/color]" % [UpgradeDB.effect_text(id, l), UpgradeDB.effect_text(id, l + 1)]
+		btn.text = "BUY  %s" % Game.money_str(s["cost"])
+	btn.disabled = state != "buy"
+	if _td["btn_state"] != state:
+		_td["btn_state"] = state
+		_style_buy(btn, state)
 
 func _upgrade_row(u: Dictionary) -> Control:
 	var p := PanelContainer.new()
@@ -932,8 +1037,9 @@ func _refresh_terminal(full := false) -> void:
 		elif s["locked"]:
 			state = "lock"
 			var reqs: Array = []
-			for k in u["req"]:
-				if Game.level(k) < int(u["req"][k]):
+			var rq := UpgradeDB.reqs(id)
+			for k in rq:
+				if Game.level(k) < int(rq[k]):
 					reqs.append(UpgradeDB.get_upgrade(k)["name"])
 			r["eff"].text = "[color=#6a5a44]NEEDS: %s[/color]" % ", ".join(reqs)
 			r["btn"].text = "LOCKED"
@@ -954,6 +1060,7 @@ func _refresh_terminal(full := false) -> void:
 	for cat in UpgradeDB.CATEGORIES:
 		var n: int = can_buy.get(cat["id"], 0)
 		_term_tabs.set_tab_title(_term_cat_tabs[cat["id"]], cat["name"] + ("  %d" % n if n > 0 else ""))
+	_refresh_tree_detail()
 	if full:
 		_refresh_records()
 		_refresh_protocol()

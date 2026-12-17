@@ -80,7 +80,7 @@ You can turn them off under Interface.
 
 | | |
 |---|---|
-| ![HUD](docs/20_hud.png) | ![Upgrade terminal](docs/21_terminal.png) |
+| ![HUD](docs/20_hud.png) | ![Upgrade tree](docs/24_upgrade_tree.png) |
 
 ### Pause menu and settings
 
@@ -115,8 +115,17 @@ them. **Reset to defaults** puts everything back.
    from your bag at the edge (G), or fire them in with the Suction Pack. They fall to the
    cutters under gravity and get shredded.
 4. The grinder **processes** each item in a processing chamber, and money comes out.
-5. **Upgrade** at the physical terminal. There are 40 upgrade lines with **579 tiers** in total,
-   across Scavenging, Processing, Infrastructure, Automation and Plasma Blood.
+5. **Upgrade** at the physical terminal, on the **upgrade tree**. There are 40 upgrade lines
+   with **579 tiers** in total, across Scavenging, Processing, Infrastructure, Automation and
+   Plasma Blood.
+   - The tree branches out from THE PIT in the middle. Each node opens once its parent has
+     a level, so you unlock your way outward branch by branch.
+   - Nodes one step past your reach show as **?**, and anything further is hidden until you
+     get closer.
+   - Lines you own glow and pulse. Nodes you can afford breathe.
+   - Drag to pan, scroll to zoom, click a node to see what it does, and double-click (or
+     press BUY) to buy it.
+   - The category tabs are still there as plain lists.
 6. **Automate** with conveyors, intake chutes and flesh monsters you buy.
 7. **Get Deep Clearance** and dig down into the sealed layer for the cure.
 
@@ -301,6 +310,7 @@ scripts/
   workers/worker.gd, worker_manager.gd   # the flesh monsters you buy
   systems/events.gd           # random event director
   ui/ui.gd                    # HUD, inventory, terminal UI, inspect, pause, title, ending
+  ui/upgrade_tree.gd          # the pannable upgrade tree in the terminal
 tests/
   smoke_test.tscn             # headless end-to-end gameplay test
   screenshots.tscn            # renders in-game screenshots
@@ -310,8 +320,9 @@ tests/
 
 - **New material**: add an entry to `ItemDB.ITEMS`. Loot tables, the inventory, records and the
   grinder all pick it up automatically. Use `tier` to restrict it to a zone.
-- **New upgrade**: add an entry to `UpgradeDB.UPGRADES`, give it a line in `effect_text()` and
-  read it in `compute_stats()`.
+- **New upgrade**: add an entry to `UpgradeDB.UPGRADES`, give it a parent in
+  `UpgradeDB.TREE`, give it a line in `effect_text()` and read it in `compute_stats()`. The
+  tree lays itself out.
 - **New event**: add it to `EventDirector.EVENTS` and handle it in `trigger()`.
 - **New zone**: piles and containers take a `tier`. The world builder is split per area, so a
   second zone can be added as another builder section with its own tier.
@@ -331,6 +342,8 @@ The smoke test drives the real game:
 - weight: bigger things are heavier, body bags must be dragged until you have a Lifting
   Harness, heavy things slow you, the Suction Pack can't lift a monitor, and charged throws
 - dropping your bag into the pit with G; the grinder has no click-to-dump
+- the upgrade tree: every upgrade has a place, nodes don't overlap, children wait for
+  their parent, ? and hidden nodes, and buying a node from the tree opens the next ones
 - buying all 579 upgrade tiers; 20 monsters, which switch to feeding the shredder when
   storage backs up
 - plasma: you start with no tanks, cans or hoses and plasma runs off into the pit; after

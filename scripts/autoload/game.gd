@@ -148,9 +148,12 @@ func upgrade_state(id: String) -> Dictionary:
 	var u := UpgradeDB.get_upgrade(id)
 	var l := level(id)
 	var locked := false
-	if u.has("req"):
-		for k in u["req"]:
-			if level(k) < int(u["req"][k]):
+	# the tree: you need the parent node (and any extra requirement) before the first level;
+	# once you own a node it never locks again
+	if level(id) == 0:
+		var r := UpgradeDB.reqs(id)
+		for k in r:
+			if level(k) < int(r[k]):
 				locked = true
 	var maxed := l >= int(u["max"])
 	var c := UpgradeDB.cost(u, l)
