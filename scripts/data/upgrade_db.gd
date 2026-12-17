@@ -159,45 +159,48 @@ static var _layout_cache := {}
 
 ## Node positions for the tree view (root at 0,0): every leaf gets an equal slice of
 ## the circle, each node sits at the mean angle of its leaves, deeper nodes further out.
+const TREE_COL := 200.0   # horizontal distance between depth columns
+const TREE_ROW := 80.0    # vertical distance between neighbouring leaves
+const TREE_GAP := 40.0    # extra space between the five branches
+
+## Left-to-right layout: THE PIT on the far left, each depth one column further right,
+## leaves stacked top to bottom and every parent centred on its children.
 static func layout() -> Dictionary:
 	if not _layout_cache.is_empty():
 		return _layout_cache
-	var leaves: Array = []
-	var depth := {}
-	var walk := func(self_ref: Callable, id: String, d: int) -> void:
-		depth[id] = d
-		var ch := children_of(id)
-		if ch.is_empty():
-			leaves.append(id)
-		for c in ch:
-			self_ref.call(self_ref, c, d + 1)
-	for b in BRANCHES:
-		walk.call(walk, b, 0)
-	var slot := TAU / leaves.size()
-	var angle := {}
-	for i in leaves.size():
-		angle[leaves[i]] = i * slot
-	# rotate so the first branch is centred straight up
-	var mean := func(self_ref: Callable, id: String) -> float:
-		var ch := children_of(id)
-		if ch.is_empty():
-			return angle[id]
-		var s := 0.0
-		for c in ch:
-			s += self_ref.call(self_ref, c)
-		var a := s / ch.size()
-		angle[id] = a
-		return a
-	for b in BRANCHES:
-		mean.call(mean, b)
-	var rot: float = -PI / 2.0 - angle[BRANCHES[0]]
 	var out := {"": Vector2.ZERO}
-	for id in depth:
-		var r := 190.0 + int(depth[id]) * 140.0
-		var a: float = angle[id] + rot
-		out[id] = Vector2(cos(a), sin(a)) * r
+	var y := [0.0]   # boxed: lambdas capture locals by value
+	var place := func(self_ref: Callable, id: String, d: int) -> float:
+		var ch := children_of(id)
+		var py := 0.0
+		if ch.is_empty():
+			py = y[0]
+			y[0] += TREE_ROW
+		else:
+			var first: float = self_ref.call(self_ref, ch[0], d + 1)
+			var last := first
+			for i in range(1, ch.size()):
+				last = self_ref.call(self_ref, ch[i], d + 1)
+			py = (first + last) / 2.0
+		out[id] = Vector2((d + 1) * TREE_COL, py)
+		return py
+	for b in BRANCHES:
+		place.call(place, b, 0)
+		y[0] += TREE_GAP
+	# centre everything vertically on THE PIT
+	var mid: float = (y[0] - TREE_GAP - TREE_ROW) / 2.0
+	for id in out:
+		if id != "":
+			out[id] = out[id] - Vector2(0, mid)
 	_layout_cache = out
 	return out
+
+## Bounding box of the laid-out node centres.
+static func layout_bounds() -> Rect2:
+	var r := Rect2()
+	for p in layout().values():
+		r = r.expand(p)
+	return r
 
 static func get_upgrade(id: String) -> Dictionary:
 	for u in UPGRADES:

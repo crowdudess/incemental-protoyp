@@ -118,12 +118,14 @@ them. **Reset to defaults** puts everything back.
 5. **Upgrade** at the physical terminal, on the **upgrade tree**. There are 40 upgrade lines
    with **579 tiers** in total, across Scavenging, Processing, Infrastructure, Automation and
    Plasma Blood.
-   - The tree branches out from THE PIT in the middle. Each node opens once its parent has
-     a level, so you unlock your way outward branch by branch.
+   - The tree reads left to right: THE PIT on the far left, then five branches that split
+     into columns. Each node opens once its parent has a level, so you unlock your way
+     rightward branch by branch.
    - Nodes one step past your reach show as **?**, and anything further is hidden until you
      get closer.
    - Lines you own glow and pulse. Nodes you can afford breathe.
-   - Drag to pan, scroll to zoom, click a node to see what it does, and double-click (or
+   - Drag or scroll the wheel to move through the branches (Shift+wheel sideways,
+     Ctrl+wheel to zoom), click a node to see what it does, and double-click (or
      press BUY) to buy it.
    - The category tabs are still there as plain lists.
 6. **Automate** with conveyors, intake chutes and flesh monsters you buy.

@@ -891,7 +891,7 @@ func _build_tree_tab() -> void:
 	dv.add_child(btn)
 	_td["btn"] = btn
 	_td["btn_state"] = ""
-	var hint := _label("DRAG to pan  ·  WHEEL to zoom\nDOUBLE-CLICK a node to buy", 10, T_DIM)
+	var hint := _label("DRAG or WHEEL to scroll  ·  CTRL+WHEEL zoom\nDOUBLE-CLICK a node to buy", 10, T_DIM)
 	dv.add_child(hint)
 	var rc := Button.new()
 	rc.text = "RE-CENTRE"
